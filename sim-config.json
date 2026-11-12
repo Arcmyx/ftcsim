@@ -18,7 +18,7 @@
   },
 
   "robot": {
-    "lengthIn": 16, "widthIn": 16, "heightIn": 12,
+    "lengthIn": 14.4, "widthIn": 14.5, "heightIn": 8,
     "start": { "x": 0, "y": -48, "headingDeg": 90 },
     "maxForwardIps": 50, "maxStrafeIps": 40, "maxTurnDegPerSec": 270,
     "motorTimeConstantSec": 0.08, "brakeTimeConstantSec": 0.03, "floatTimeConstantSec": 0.4,
@@ -31,7 +31,7 @@
       "br": { "motor": "br", "driveSign":  1 }
     },
 
-    "intake": { "motor": "intake", "widthIn": 12, "reachIn": 1.5, "insetIn": 1.0, "requirePower": false }
+    "intake": { "motor": "intake", "widthIn": 9, "reachIn": 4.25, "insetIn": 1.5, "requirePower": false }
   },
 
   "hardware": { "extraMotors": [] },
