@@ -1,0 +1,57 @@
+{
+  "opMode": "org.firstinspires.ftc.teamcode.testopmodes.PedroTest",
+  "opModeLoopHz": 100,
+
+  "field": { "sizeIn": 144 },
+
+  "pollen": { "diameterIn": 2.8, "classId": 0, "className": "yellow" },
+  "nectar": {
+    "diameterIn": 3.6,
+    "red":  { "classId": 1, "className": "red"  },
+    "blue": { "classId": 2, "className": "blue" }
+  },
+
+  "balls": {
+    "list": [],
+    "random": { "seed": 1, "pollen": 12, "nectarRed": 3, "nectarBlue": 3,
+                "marginIn": 10, "minSeparationIn": 6, "clearRadiusAroundStartIn": 20 }
+  },
+
+  "robot": {
+    "lengthIn": 16, "widthIn": 16, "heightIn": 12,
+    "start": { "x": 0, "y": -48, "headingDeg": 90 },
+    "maxForwardIps": 50, "maxStrafeIps": 40, "maxTurnDegPerSec": 270,
+    "motorTimeConstantSec": 0.08, "brakeTimeConstantSec": 0.03, "floatTimeConstantSec": 0.4,
+    "wheelDiameterIn": 4.09, "ticksPerRev": 537.7,
+
+    "wheels": {
+      "fl": { "motor": "fl", "driveSign": -1 },
+      "fr": { "motor": "fr", "driveSign":  1 },
+      "bl": { "motor": "bl", "driveSign": -1 },
+      "br": { "motor": "br", "driveSign":  1 }
+    },
+
+    "intake": { "motor": "intake", "widthIn": 12, "reachIn": 1.5, "insetIn": 1.0, "requirePower": false }
+  },
+
+  "hardware": { "extraMotors": [] },
+
+  "limelight": {
+    "name": "limelight",
+    "mount": { "xIn": 7, "yIn": 0, "zIn": 9, "tiltDownDeg": 20, "yawDeg": 0, "rollDeg": 0 },
+    "resolution": { "w": 640, "h": 480 },
+    "fovDeg": { "h": 54.5, "v": 42 },
+    "fps": 10,
+    "captureLatencyMs": 12,
+    "targetingLatencyMs": 6,
+    "confidence": 1.0,
+    "partialDetections": true,
+    "pipelines": []
+  },
+
+  "pinpoint": {
+    "name": "pinpoint",
+    "mountX": -4.0,
+    "mountY": -4.0
+  }
+}

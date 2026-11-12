@@ -1,0 +1,47 @@
+plugins {
+    id 'java'
+    id 'application'
+    id 'org.openjfx.javafxplugin' version '0.1.0'
+}
+
+group = 'org.ftcsim'
+version = '1.0'
+
+repositories {
+    mavenCentral()
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+javafx {
+    version = '21.0.5'
+    modules = ['javafx.controls']
+}
+
+application {
+    mainClass = 'org.ftcsim.viewer.ViewerApp'
+}
+
+tasks.named('run') {
+    workingDir = projectDir
+}
+
+dependencies {
+    implementation 'com.pedropathing:core:3.0.1'
+}
+
+// gradle headless -PsimArgs="sim-config.json --seconds 30"
+tasks.register('headless', JavaExec) {
+    group = 'application'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'org.ftcsim.app.HeadlessMain'
+    workingDir = projectDir
+    args = project.hasProperty('simArgs') ? project.property('simArgs').toString().split(' ').toList() : []
+}
