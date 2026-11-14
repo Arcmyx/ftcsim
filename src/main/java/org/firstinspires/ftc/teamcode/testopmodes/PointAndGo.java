@@ -9,8 +9,8 @@ import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 
 import org.firstinspires.ftc.teamcode.autonomous.tuning.Constants;
 
-@Autonomous(name = "PedroTest")
-public class PedroTest extends LinearOpMode {
+@Autonomous(name = "PointAndGo")
+public class PointAndGo extends LinearOpMode {
     @Override
     public void runOpMode() {
         Follower follower = Constants.create(hardwareMap);

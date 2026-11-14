@@ -1,5 +1,5 @@
 {
-  "opMode": "org.firstinspires.ftc.teamcode.testopmodes.PedroTest",
+  "opMode": "org.firstinspires.ftc.teamcode.testopmodes.CheckPathValidity",
   "opModeLoopHz": 100,
 
   "field": { "sizeIn": 144 },
@@ -18,7 +18,7 @@
   },
 
   "robot": {
-    "lengthIn": 14.4, "widthIn": 14.5, "heightIn": 8,
+    "lengthIn": 14.5, "widthIn": 14.5, "heightIn": 8,
     "start": { "x": 0, "y": -48, "headingDeg": 90 },
     "maxForwardIps": 50, "maxStrafeIps": 40, "maxTurnDegPerSec": 270,
     "motorTimeConstantSec": 0.08, "brakeTimeConstantSec": 0.03, "floatTimeConstantSec": 0.4,
