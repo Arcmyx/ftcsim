@@ -1,0 +1,296 @@
+package org.firstinspires.ftc.teamcode.testopmodes;
+
+import com.pedropathing.api.Paths;
+import com.pedropathing.follower.Follower;
+import com.pedropathing.math.Pose;
+import com.pedropathing.paths.Path;
+import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
+import com.qualcomm.hardware.limelightvision.LLResult;
+import com.qualcomm.hardware.limelightvision.LLResultTypes;
+import com.qualcomm.hardware.limelightvision.Limelight3A;
+import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
+import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.util.ElapsedTime;
+import com.qualcomm.robotcore.util.Range;
+
+import org.firstinspires.ftc.teamcode.autonomous.tuning.Constants;
+
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+import java.util.NoSuchElementException;
+import java.util.Set;
+
+@Autonomous(name = "FindPath")
+public class FindPathWithLimelight extends LinearOpMode {
+    private static Set<Integer> setOf(Integer... ids) {
+        return new HashSet<>(Arrays.asList(ids));
+    }
+    // NOTE: THESE INSTANCE VARS COPIED FROM HiveVision.java!!!
+    private static final String LIMELIGHT_NAME = "limelight";
+    public static int PIPELINE_INDEX = 0;
+
+    private static final int CLASS_YELLOW = 0;
+    private static final int CLASS_RED = 1;
+    private static final int CLASS_BLUE = 2;
+
+    private Set<Integer> allowedClasses =
+            new HashSet<>(Arrays.asList(CLASS_RED, CLASS_BLUE, CLASS_YELLOW));
+
+    public static double MIN_CONF = 0.30;
+    private static final long MAX_STALENESS_MS = 500; // Changed from microseconds because us was the incorrect unit & tuned value
+
+    public static double LOCK_GATE_DEG = 12.0;
+    public static long LOCK_LOST_MS = 300;
+    public static double CHASE_FWD_POWER = -0.40; // Be ready to change this if the robot flies backwards!
+    public static double TURN_KP = -0.015; // TODO tune PID
+    public static double MIN_TURN = 0.08;
+    public static double MAX_TURN = 0.60;
+    public static double SEARCH_TURN = 0.30;
+
+    private static final double TA_DISTANCE_K = 55.0 * Math.sqrt(0.280); // TODO use limelight dashboard to tune the screen area-to-distance constant ratio (55cm away is 0.28 percent cover)
+
+    // public static double PICKUP_TA = 0.0; // Probably unnecessary
+    // TODO If these are part of robot, talk to Dirk about changing these values to ours
+    public static double COAST_MAX_DIST = 26.0;
+    public static double COAST_POWER = 0.25;
+    public static long COAST_MS = 450;
+    public static long TARGET_LOSS_GRACE_MS = 250; // Prevents flickering when target is lost briefly
+    public static long PICKUP_DWELL_MS = 600;
+    public static double INTAKE_POWER = 1.0;
+
+    private static final String MOTOR_LF = "fl";
+    private static final String MOTOR_RF = "fr";
+    private static final String MOTOR_LB = "bl";
+    private static final String MOTOR_RB = "br";
+    private static final String INTAKE = "intake";
+
+    private enum State {
+        SEARCHING,
+        CHASING,
+        COASTING,
+        PICKUP
+    }
+
+    private Limelight3A limelight;
+    private GoBildaPinpointDriver pinpoint;
+
+    private State state = State.SEARCHING;
+
+    private final ElapsedTime lastSeenTimer = new ElapsedTime();
+    private final ElapsedTime pickupTimer = new ElapsedTime();
+    private final ElapsedTime lockAge = new ElapsedTime();
+
+    private double lastSeenDist = Double.MAX_VALUE;
+    private Double lockTx = null;
+    private Double lockTy = null;
+
+    private boolean rightBumperPrev = false;
+    private boolean autoChaseActive = false;
+    private void clearLock() {
+        lockTx = null;
+        lockTy = null;
+    }
+    private void dropStaleLock() {
+        if (lockTx != null && lockAge.milliseconds() > LOCK_LOST_MS) {
+            clearLock();
+        }
+    }
+    private LLResultTypes.DetectorResult findTarget() {
+        LLResult result = limelight.getLatestResult();
+
+        if (result == null || result.getStaleness() > MAX_STALENESS_MS) {
+            dropStaleLock();
+            return null;
+        }
+
+        List<LLResultTypes.DetectorResult> detections = result.getDetectorResults();
+        if (detections == null || detections.isEmpty()) {
+            dropStaleLock();
+            return null;
+        }
+
+        LLResultTypes.DetectorResult closest = null;
+        LLResultTypes.DetectorResult lockMatch = null;
+        double bestLockJump = Double.MAX_VALUE;
+
+        for (LLResultTypes.DetectorResult detection : detections) {
+            if (!allowedClasses.contains(detection.getClassId())) continue;
+            if (detection.getConfidence() < MIN_CONF) continue;
+
+            if (closest == null || detection.getTargetArea() > closest.getTargetArea()) {
+                closest = detection;
+            }
+
+            if (lockTx != null) {
+                double jump = Math.hypot(detection.getTargetXDegrees() - lockTx, detection.getTargetYDegrees() - lockTy);
+                if (jump < bestLockJump) {
+                    bestLockJump = jump;
+                    lockMatch = detection;
+                }
+            }
+        }
+
+        if (closest == null) {
+            dropStaleLock();
+            return null;
+        }
+
+        LLResultTypes.DetectorResult chosen = (lockMatch != null && bestLockJump <= LOCK_GATE_DEG) ? lockMatch : closest;
+
+        lockTx = chosen.getTargetXDegrees();
+        lockTy = chosen.getTargetYDegrees();
+        lockAge.reset();
+
+        return chosen;
+    }
+    public Pose findResult(Pose current) {
+        HiveVision vision = new HiveVision();
+        LLResultTypes.DetectorResult target = findTarget();
+        Pose targetPose = null;
+        if (target != null) {
+            double tx = target.getTargetXDegrees();
+            // double ty = target.getTargetYDegrees(); // Remove after testing since it makes sense that it is not needed for yaw turn
+            double ta = target.getTargetArea();
+            double estimatedDist = vision.distanceFromTa(ta);
+
+            lastSeenTimer.reset();
+            lastSeenDist = estimatedDist;
+
+            double turn = Range.clip(tx * TURN_KP, -MAX_TURN, MAX_TURN);
+            if (Math.abs(turn) < MIN_TURN) {
+                turn = Math.copySign(MIN_TURN, tx);
+            }
+
+            double fwd = CHASE_FWD_POWER;
+
+            state = State.CHASING;
+            vision.setIntake(INTAKE_POWER);
+            // drive(fwd, 0, turn);
+            double xDistance = estimatedDist * Math.cos(current.heading() - tx * Math.PI / 180);
+            double yDistance = estimatedDist * Math.sin(current.heading() - tx * Math.PI / 180);
+            targetPose = new Pose(current.x() + xDistance, current.y() + yDistance, 0);
+            telemetry.addData("data", "ed=%+.4f tx=%.4f heading=%.4f", estimatedDist, tx, current.heading());
+            telemetry.addData("estimated positions", "x=%+.4f y=%.4f", xDistance, yDistance);
+            telemetry.addData("target place estimation", "x=%+.4f y=%.4f", targetPose.x(), targetPose.y());
+            telemetry.addData("ball", "tx=%+.1f dist≈%.1f", tx, estimatedDist);
+
+        }
+        return targetPose;
+    }
+    public Path findValidPath(Pose start, Pose end) {
+        Path movingPath = null;
+        Path initial = Paths.line(start, end).tangent();
+        if(CheckPathValidity.isPathValid(initial)) {
+            System.out.println("trying linear");
+            movingPath = initial;
+        } else {
+            Tile botTile = Tile.getTile(start.x(), start.y());
+            Tile targetTile = Tile.getTile(end.x(), end.y());
+            System.out.println((targetTile.tileX - botTile.tileX) + ", " + (targetTile.tileY - botTile.tileY));
+            // try x-y
+            System.out.println("linear failed, trying x-y");
+            System.out.println((targetTile.tileX * 24 + 12));
+            System.out.println((botTile.tileY * 24 + 12));
+            Pose inter = new Pose((targetTile.tileX * 24 + 12), (botTile.tileY * 24 + 12), 0);
+            Path xy = Paths.curve(start, inter, inter, inter, inter, end).tangent();
+            if(CheckPathValidity.isPathValid(xy)) {
+                movingPath = xy;
+            } else {
+                // try y-x
+                System.out.println("x-y failed, trying y-x");
+                Pose inter2 = new Pose((botTile.tileX * 24 + 12), (targetTile.tileY * 24 + 12), 0);
+                Path yx = Paths.curve(start, inter2, inter2, inter2, inter2, end).tangent();
+                if(CheckPathValidity.isPathValid(yx)) {
+                    movingPath = yx;
+                } else {
+                    System.out.println("y-x failed, trying y drop");
+                    // movingPath = Paths.line(start, preStart).constant(Math.PI/2);
+                    Pose inter3 = new Pose((botTile.tileX * 24 + 12), (botTile.tileY - 1) * 24 + 12, 0);
+                    Pose inter4 = new Pose((targetTile.tileX * 24 + 12), (botTile.tileY - 1) * 24 + 12, 0);
+                    Path below = Paths.curve(start, inter3, inter3, inter3, inter3, inter4, inter4, inter4, inter4, end).tangent();
+                    if(CheckPathValidity.isPathValid(below)) {
+                        movingPath = below;
+                    } else {
+                        System.out.println("y drop failed, trying y raise");
+                        Pose inter5 = new Pose((botTile.tileX * 24 + 12), (botTile.tileY + 1) * 24 + 12, 0);
+                        Pose inter6 = new Pose((targetTile.tileX * 24 + 12), (botTile.tileY + 1) * 24 + 12, 0);
+                        Path above = Paths.curve(start, inter5, inter5, inter5, inter5, inter6, inter6, inter6, inter6, end).tangent();
+                        if(CheckPathValidity.isPathValid(above)) {
+                            movingPath = above;
+                        } else {
+                            // do nothing, how did it fail :(
+                            System.out.println("y raise failed, no path found");
+                            throw new NoSuchElementException("path not found");
+                        }
+                    }
+                }
+            }
+        }
+        return movingPath;
+    }
+    @Override
+    public void runOpMode() {
+        limelight = hardwareMap.get(Limelight3A.class, LIMELIGHT_NAME);
+        limelight.pipelineSwitch(PIPELINE_INDEX);
+        limelight.setPollRateHz(100);
+        limelight.start();
+        allowedClasses = setOf(CLASS_YELLOW);
+
+        Follower follower = Constants.create(hardwareMap);
+        Pose preStart = new Pose(72, 24, Math.PI / 2);
+        Pose start = new Pose(24, 60, Math.PI / 4);
+        Pose end = new Pose(24, 61, 0);
+        Pose c1 = new Pose(132, 12, 0);
+        Pose c2 = new Pose(12, 132, 0);
+        follower.setPose(preStart);
+        Path path = Paths.line(preStart, start).constant(start);
+        telemetry.addData("Status", "ready");
+        telemetry.update();
+        waitForStart();
+        follower.follow(path);
+        int coolCounter = 0;
+        Path movingPath = Paths.curve(start, c1, c2, end).tangent();
+        Path badPath1 = Paths.curve(start, new Pose(50, 100, 0), end).tangent();
+        Path badPath2 = Paths.curve(start, new Pose(100, 50, 0), end).tangent();
+        // Path movingPath = Paths.line(trueStart, end2).tangent();
+        movingPath = findValidPath(start, end);
+        movingPath = Paths.line(start, end).linear(start, end);
+        boolean currentButtonStateA = false;
+        boolean previousButtonStateA = false;
+        boolean wasPressedA = false;
+        Pose targetPose = null;
+        while (opModeIsActive()) {
+            currentButtonStateA = gamepad1.a;
+            follower.update();
+            Pose currentPose = follower.pose();
+            wasPressedA = currentButtonStateA && !previousButtonStateA;
+            double pos = (double) (Math.min(coolCounter, 1000) - 400) / 600;
+            Point p = new Point(0,0);
+            if(coolCounter > 400) {
+                //targetPose = findResult(currentPose);
+                //System.out.println(currentPose);
+                //System.out.println(targetPose.x() + " " + targetPose.y() + " " + targetPose.heading());
+                //movingPath = Paths.curve(start, end).tangent();
+                //movingPath = findValidPath(currentPose, targetPose);
+                //follower.follow(movingPath);
+                follower.hold(new Pose(currentPose.x(), currentPose.y(), Math.PI/4 - (Math.PI/2000 * (coolCounter - 400))));
+                p.x = movingPath.get(pos).x();
+                p.y = movingPath.get(pos).y();
+                if(-1 < findTarget().getTargetXDegrees() && findTarget().getTargetXDegrees() < 1); // gimme the area
+            }
+            findResult(currentPose);
+
+            coolCounter++;
+            previousButtonStateA = currentButtonStateA;
+            telemetry.addData("x: ", p.x);
+            telemetry.addData("y: ", p.y);
+            telemetry.addData("cool: ", coolCounter);
+            telemetry.addData("mode", follower.mode());
+            telemetry.addData("pose", "%.1f, %.1f, %.0f deg", currentPose.x(), currentPose.y(), Math.toDegrees(currentPose.heading()));
+            telemetry.addData("busy", follower.isBusy());
+            telemetry.update();
+        }
+    }
+}
