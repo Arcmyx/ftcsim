@@ -240,7 +240,7 @@ public class FindPathWithLimelight extends LinearOpMode {
 
         Follower follower = Constants.create(hardwareMap);
         Pose preStart = new Pose(72, 24, Math.PI / 2);
-        Pose start = new Pose(24, 60, Math.PI / 4);
+        Pose start = new Pose(24, 60, 3 * Math.PI / 4);
         Pose end = new Pose(24, 61, 0);
         Pose c1 = new Pose(132, 12, 0);
         Pose c2 = new Pose(12, 132, 0);
@@ -275,10 +275,15 @@ public class FindPathWithLimelight extends LinearOpMode {
                 //movingPath = Paths.curve(start, end).tangent();
                 //movingPath = findValidPath(currentPose, targetPose);
                 //follower.follow(movingPath);
-                follower.hold(new Pose(currentPose.x(), currentPose.y(), Math.PI/4 - (Math.PI/2000 * (coolCounter - 400))));
+                follower.hold(new Pose(currentPose.x(), currentPose.y(), 3 * Math.PI/4 - (Math.PI/2000 * (coolCounter - 400))));
                 p.x = movingPath.get(pos).x();
                 p.y = movingPath.get(pos).y();
-                if(-1 < findTarget().getTargetXDegrees() && findTarget().getTargetXDegrees() < 1); // gimme the area
+                LLResultTypes.DetectorResult target = findTarget();
+                if(target != null) {
+                    if(24 < findTarget().getTargetXDegrees() && findTarget().getTargetXDegrees() < 25)   System.out.printf("Right:   area=%.17f, tx=%.16f, dist=%.20f\n", target.getTargetArea(), target.getTargetXDegrees(), new HiveVision().distanceFromTa(target.getTargetArea()));
+                    if(-1 < findTarget().getTargetXDegrees() && findTarget().getTargetXDegrees() < 1)    System.out.printf("Center: area=%.17f, tx=%.16f, dist=%.20f\n", target.getTargetArea(), target.getTargetXDegrees(), new HiveVision().distanceFromTa(target.getTargetArea()));
+                    if(-25 < findTarget().getTargetXDegrees() && findTarget().getTargetXDegrees() < -24) System.out.printf("Left:  area=%.17f, tx=%.16f, dist=%.20f\n", target.getTargetArea(), target.getTargetXDegrees(), new HiveVision().distanceFromTa(target.getTargetArea()));
+                }
             }
             findResult(currentPose);
 
