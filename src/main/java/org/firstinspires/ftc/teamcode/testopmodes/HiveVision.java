@@ -40,7 +40,7 @@ public class HiveVision extends LinearOpMode {
     public static double MAX_TURN = 0.60;
     public static double SEARCH_TURN = 0.30;
 
-    private static final double TA_DISTANCE_K = 55.0 * Math.sqrt(0.280); // TODO use limelight dashboard to tune the screen area-to-distance constant ratio (55cm away is 0.28 percent cover) or since this was calibrated for BioBuzz, hope and pray it's correct
+    private static final double TA_DISTANCE_K = 55.0 * Math.sqrt(0.280);// TODO use limelight dashboard to tune the screen area-to-distance constant ratio (55cm away is 0.28 percent cover)
 
     // public static double PICKUP_TA = 0.0; // Probably unnecessary
     // TODO If these are part of robot, talk to Dirk about changing these values to ours
@@ -307,7 +307,7 @@ public class HiveVision extends LinearOpMode {
         lockTy = null;
     }
 
-    private double distanceFromTa(double taPercent) {
+    public double distanceFromTa(double taPercent) {
         if (taPercent <= 0.0) return Double.MAX_VALUE;
         return TA_DISTANCE_K / Math.sqrt(taPercent);
     }
@@ -341,7 +341,7 @@ public class HiveVision extends LinearOpMode {
         rb.setPower(pRb / largestPower);
     }
 
-    private void setIntake(double power) {
+    public void setIntake(double power) {
         if (intake != null) {
             intake.setPower(power);
         }
