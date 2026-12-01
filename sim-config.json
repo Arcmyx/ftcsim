@@ -1,5 +1,5 @@
 {
-  "opMode": "org.firstinspires.ftc.teamcode.testopmodes.CheckPathValidity",
+  "opMode": "org.firstinspires.ftc.teamcode.testopmodes.FindPathWithLimelight",
   "opModeLoopHz": 100,
 
   "field": { "sizeIn": 144 },
@@ -12,7 +12,9 @@
   },
 
   "balls": {
-    "list": [],
+    "list": [
+      { "type": "pollen", "x": 48.0, "y": 12.0 }
+    ],
     "random": { "seed": 1, "pollen": 12, "nectarRed": 3, "nectarBlue": 3,
                 "marginIn": 10, "minSeparationIn": 6, "clearRadiusAroundStartIn": 20 }
   },
