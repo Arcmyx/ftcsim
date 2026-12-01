@@ -387,7 +387,7 @@ public class ViewerApp extends Application {
             g.setLineWidth(1.5);
             g.strokeRect(d.x0 * sx, d.y0 * sy, (d.x1 - d.x0) * sx, (d.y1 - d.y0) * sy);
             g.setFill(Color.WHITE);
-            g.fillText(String.format("%s %.0f%% ta=%.2f", d.className, d.conf * 100, d.ta), d.x0 * sx, Math.max(10, d.y0 * sy - 2));
+            g.fillText(String.format("%s %.0f%% ta=%.5f", d.className, d.conf * 100, d.ta), d.x0 * sx, Math.max(10, d.y0 * sy - 2));
         }
     }
 
