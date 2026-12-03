@@ -9,6 +9,7 @@ public class SimConfig {
     public String opMode = "org.firstinspires.ftc.teamcode.testopmodes.HiveVision";
     public int opModeLoopHz = 100;
     public double fieldSizeIn = 144;
+    public boolean wallClamping = true;
 
     public double pollenDiameterIn = 2.8;
     public double nectarDiameterIn = 3.6;

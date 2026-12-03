@@ -2,7 +2,7 @@
   "opMode": "org.firstinspires.ftc.teamcode.testopmodes.FindPathWithLimelight",
   "opModeLoopHz": 100,
 
-  "field": { "sizeIn": 144 },
+  "field": { "sizeIn": 144, "wallClamping": false },
 
   "pollen": { "diameterIn": 2.8, "classId": 0, "className": "yellow" },
   "nectar": {
@@ -13,7 +13,7 @@
 
   "balls": {
     "list": [
-      { "type": "pollen", "x": -48.0, "y": 24.0 }
+      { "type": "pollen", "x": 48, "y": 12 }
     ],
     "random": { "seed": 1, "pollen": 12, "nectarRed": 3, "nectarBlue": 3,
                 "marginIn": 10, "minSeparationIn": 6, "clearRadiusAroundStartIn": 20 }
@@ -40,7 +40,7 @@
 
   "limelight": {
     "name": "limelight",
-    "mount": { "xIn": 7, "yIn": 0, "zIn": 9, "tiltDownDeg": 20, "yawDeg": 0, "rollDeg": 0 },
+    "mount": { "xIn": 7, "yIn": 0, "zIn": 9, "tiltDownDeg": 0, "yawDeg": 0, "rollDeg": 0 },
     "resolution": { "w": 640, "h": 480 },
     "fovDeg": { "h": 54.5, "v": 42 },
     "fps": 10,

@@ -158,11 +158,13 @@ public final class Simulator {
             double x = p0.x + (vx * c - vy * s) * dt;
             double y = p0.y + (vx * s + vy * c) * dt;
 
-            double hx = Math.abs(c) * r.lengthIn / 2 + Math.abs(s) * r.widthIn / 2;
-            double hy = Math.abs(s) * r.lengthIn / 2 + Math.abs(c) * r.widthIn / 2;
-            double lim = cfg.fieldSizeIn / 2.0;
-            x = Math.max(-lim + hx, Math.min(lim - hx, x));
-            y = Math.max(-lim + hy, Math.min(lim - hy, y));
+            if (cfg.wallClamping) {
+                double hx = Math.abs(c) * r.lengthIn / 2 + Math.abs(s) * r.widthIn / 2;
+                double hy = Math.abs(s) * r.lengthIn / 2 + Math.abs(c) * r.widthIn / 2;
+                double lim = cfg.fieldSizeIn / 2.0;
+                x = Math.max(-lim + hx, Math.min(lim - hx, x));
+                y = Math.max(-lim + hy, Math.min(lim - hy, y));
+            }
             pose = new Pose(x, y, hd);
             if (h.pinpoint != null) {
                 h.pinpoint.feedVelocity(vx * c - vy * s, vx * s + vy * c, w);

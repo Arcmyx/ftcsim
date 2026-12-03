@@ -26,7 +26,9 @@ public final class ConfigLoader {
 
         c.opMode = str(m, "opMode", c.opMode);
         c.opModeLoopHz = (int) num(m, "opModeLoopHz", c.opModeLoopHz);
-        c.fieldSizeIn = num(obj(m, "field"), "sizeIn", c.fieldSizeIn);
+        Map<String, Object> fld = obj(m, "field");
+        c.fieldSizeIn = num(fld, "sizeIn", c.fieldSizeIn);
+        c.wallClamping = bool(fld, "wallClamping", c.wallClamping);
 
         Map<String, Object> pol = obj(m, "pollen");
         c.pollenDiameterIn = num(pol, "diameterIn", c.pollenDiameterIn);
