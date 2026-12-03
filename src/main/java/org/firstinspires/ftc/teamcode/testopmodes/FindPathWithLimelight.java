@@ -262,9 +262,33 @@ public class FindPathWithLimelight extends LinearOpMode {
         }
         return movingPath;
     }
-    public double getTyDist(LLResultTypes.DetectorResult result) {
+    /*public double getTyDist(LLResultTypes.DetectorResult result) {
         return (LIMELIGHT_HEIGHT - POLLEN_RADIUS) / Math.tan(Math.toRadians(result.getTargetYDegrees()));
         // return (LIMELIGHT_HEIGHT - POLLEN_RADIUS) / Math.tan(Math.toRadians(result.getTargetYDegrees())) / Math.cos(Math.toRadians(result.getTargetXDegrees()));
+    }*/
+    public double getTyDist(LLResultTypes.DetectorResult target) {
+        double tyDeg = target.getTargetYDegrees();
+        double txDeg = target.getTargetXDegrees();
+
+        if (tyDeg >= 0) return Double.MAX_VALUE;
+
+        double tyRad = Math.toRadians(-tyDeg);
+        double txRad = Math.toRadians(txDeg);
+
+        // 1. Raw trigonometric ground distance
+        double rawDist = (LIMELIGHT_HEIGHT - POLLEN_RADIUS) / Math.tan(tyRad) / Math.cos(txRad);
+
+        // 2. Base quadratic correction factor for mid-to-far range
+        double correctionFactor = 1.35 - (0.006 * rawDist) + (0.000035 * rawDist * rawDist);
+
+        // 3. Close-range linear correction for sub-30 inches
+        if (rawDist < 23.49) {
+            // Adds incremental linear scaling as distance drops from 30 down toward 22 inches
+            double closeRangeBoost = 0.023 * (23.49 - rawDist);
+            correctionFactor -= closeRangeBoost;
+        }
+
+        return rawDist * correctionFactor;
     }
     @Override
     public void runOpMode() {
