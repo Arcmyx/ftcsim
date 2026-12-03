@@ -22,6 +22,10 @@ import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Set;
 
+import java.io.FileWriter;
+import java.io.PrintWriter;
+import java.io.IOException;
+
 @Autonomous(name = "FindPath")
 public class FindPathWithLimelight extends LinearOpMode {
     private static Set<Integer> setOf(Integer... ids) {
@@ -65,6 +69,9 @@ public class FindPathWithLimelight extends LinearOpMode {
     private static final String MOTOR_LB = "bl";
     private static final String MOTOR_RB = "br";
     private static final String INTAKE = "intake";
+    private static final double LIMELIGHT_HEIGHT = 9.0;
+    private static final double POLLEN_RADIUS = 1.4;
+    private static final double NECTAR_RADIUS = 1.8;
 
     private enum State {
         SEARCHING,
@@ -144,6 +151,31 @@ public class FindPathWithLimelight extends LinearOpMode {
         lockAge.reset();
 
         return chosen;
+    }
+    // Calibrated from TA_Distance_Constant_Calibration (Pollen, 3D distance in inches)
+    private static final double POLLEN_TA_K = 36.44;
+    // Scale Nectar K by diameter ratio (1.8 / 1.4 = 1.286) until calibrated on-field:
+    private static final double NECTAR_TA_K = POLLEN_TA_K * (1.8 / 1.4);
+
+    public double distanceFromDetection(LLResultTypes.DetectorResult target) {
+        double ta = target.getTargetArea();
+        if (ta <= 0.0) return Double.MAX_VALUE;
+
+        double txRad = Math.toRadians(target.getTargetXDegrees());
+        double cosTx = Math.cos(txRad);
+
+        // Select constant and target center height based on piece type
+        boolean isNectar = (target.getClassId() == CLASS_RED || target.getClassId() == CLASS_BLUE); // adjust to your Nectar class ID
+        double k = isNectar ? NECTAR_TA_K : POLLEN_TA_K;
+        double targetRadius = isNectar ? NECTAR_RADIUS : POLLEN_RADIUS;
+
+        // 1. Correct for off-axis pinhole perspective enlargement (cos^1.5(tx))
+        double dist3d = k / (Math.sqrt(ta) * Math.pow(cosTx, 1.5));
+
+        // 2. Project 3D line-of-sight distance onto the 2D field plane
+        double deltaH = LIMELIGHT_HEIGHT - targetRadius;
+        double distSq = (dist3d * dist3d) - (deltaH * deltaH);
+        return distSq > 0 ? Math.sqrt(distSq) : 0.0;
     }
     public Pose findResult(Pose current) {
         HiveVision vision = new HiveVision();
@@ -230,6 +262,10 @@ public class FindPathWithLimelight extends LinearOpMode {
         }
         return movingPath;
     }
+    public double getTyDist(LLResultTypes.DetectorResult result) {
+        return (LIMELIGHT_HEIGHT - POLLEN_RADIUS) / Math.tan(Math.toRadians(result.getTargetYDegrees()));
+        // return (LIMELIGHT_HEIGHT - POLLEN_RADIUS) / Math.tan(Math.toRadians(result.getTargetYDegrees())) / Math.cos(Math.toRadians(result.getTargetXDegrees()));
+    }
     @Override
     public void runOpMode() {
         limelight = hardwareMap.get(Limelight3A.class, LIMELIGHT_NAME);
@@ -240,12 +276,20 @@ public class FindPathWithLimelight extends LinearOpMode {
 
         Follower follower = Constants.create(hardwareMap);
         Pose preStart = new Pose(72, 24, Math.PI / 2);
-        Pose start = new Pose(24, 60, 3 * Math.PI / 4);
+        Pose start = new Pose(24, 84, 3 * Math.PI / 4);
         Pose end = new Pose(24, 61, 0);
         Pose c1 = new Pose(132, 12, 0);
         Pose c2 = new Pose(12, 132, 0);
         follower.setPose(preStart);
         Path path = Paths.line(preStart, start).constant(start);
+        PrintWriter csvWriter = null;
+        try {
+            csvWriter = new PrintWriter(new FileWriter("CalibrationInfo.csv", false));
+            csvWriter.println("CoolCounter,RobotX,RobotY,TX,TY,MeasuredTyDist,MeasuredTaDist");
+            csvWriter.flush();
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
         telemetry.addData("Status", "ready");
         telemetry.update();
         waitForStart();
@@ -261,6 +305,7 @@ public class FindPathWithLimelight extends LinearOpMode {
         boolean previousButtonStateA = false;
         boolean wasPressedA = false;
         Pose targetPose = null;
+
         while (opModeIsActive()) {
             currentButtonStateA = gamepad1.a;
             follower.update();
@@ -275,15 +320,31 @@ public class FindPathWithLimelight extends LinearOpMode {
                 //movingPath = Paths.curve(start, end).tangent();
                 //movingPath = findValidPath(currentPose, targetPose);
                 //follower.follow(movingPath);
-                follower.hold(new Pose(currentPose.x(), currentPose.y(), 3 * Math.PI/4 - (Math.PI/2000 * (coolCounter - 400))));
+                //follower.hold(new Pose(currentPose.x(), currentPose.y(), 3 * Math.PI/4 - (Math.PI/2000 * (coolCounter - 400))));
+                follower.hold(new Pose(currentPose.x() + 1, currentPose.y(), 0));
                 p.x = movingPath.get(pos).x();
                 p.y = movingPath.get(pos).y();
                 LLResultTypes.DetectorResult target = findTarget();
-                if(target != null) {
+                /*if(target != null) {
                     if(24 < findTarget().getTargetXDegrees() && findTarget().getTargetXDegrees() < 25)   System.out.printf("Right:   area=%.17f, tx=%.16f, dist=%.20f\n", target.getTargetArea(), target.getTargetXDegrees(), new HiveVision().distanceFromTa(target.getTargetArea()));
                     if(-1 < findTarget().getTargetXDegrees() && findTarget().getTargetXDegrees() < 1)    System.out.printf("Center: area=%.17f, tx=%.16f, dist=%.20f\n", target.getTargetArea(), target.getTargetXDegrees(), new HiveVision().distanceFromTa(target.getTargetArea()));
                     if(-25 < findTarget().getTargetXDegrees() && findTarget().getTargetXDegrees() < -24) System.out.printf("Left:  area=%.17f, tx=%.16f, dist=%.20f\n", target.getTargetArea(), target.getTargetXDegrees(), new HiveVision().distanceFromTa(target.getTargetArea()));
+                }*/
+                if(target != null && csvWriter != null) {
+                    telemetry.addData("tydist", getTyDist(target));
+                    telemetry.addData("gdist", distanceFromDetection(target));
+                    csvWriter.printf("%d,%.15f,%.15f,%.15f,%.15f,%.15f,%.15f\n",
+                            coolCounter,
+                            currentPose.x(),
+                            currentPose.y(),
+                            target.getTargetXDegrees(),
+                            target.getTargetYDegrees(),
+                            getTyDist(target),
+                            distanceFromDetection(target)
+                    );
+                    csvWriter.flush();
                 }
+
             }
             findResult(currentPose);
 
