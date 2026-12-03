@@ -391,6 +391,10 @@ public class FindPathWithLimelight extends LinearOpMode {
                     } catch (NoSuchElementException e) {
                         telemetry.addData("path", "no valid path");
                     }
+                } else {
+                    if(!follower.isBusy()) {
+                        follower.hold(new Pose(currentPose.x(), currentPose.y(), currentPose.heading() + 0.05));
+                    }
                 }
                 //follower.hold(new Pose(currentPose.x(), currentPose.y(), 3 * Math.PI/4 - (Math.PI/2000 * (coolCounter - 400))));
                 //follower.hold(new Pose(currentPose.x(), currentPose.y() + 1, Math.PI / 2));

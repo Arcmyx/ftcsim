@@ -321,7 +321,7 @@ public class HiveVision extends LinearOpMode {
         setIntake(gamepad1.left_bumper ? INTAKE_POWER : 0);
     }
 
-    private void drive(double fwd, double strafe, double turn) {
+    public void drive(double fwd, double strafe, double turn) {
         double pLf = fwd + strafe + turn;
         double pRf = fwd - strafe - turn;
         double pLb = fwd - strafe + turn;
