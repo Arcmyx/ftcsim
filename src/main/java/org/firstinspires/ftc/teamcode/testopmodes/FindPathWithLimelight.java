@@ -185,7 +185,8 @@ public class FindPathWithLimelight extends LinearOpMode {
             double tx = target.getTargetXDegrees();
             // double ty = target.getTargetYDegrees(); // Remove after testing since it makes sense that it is not needed for yaw turn
             double ta = target.getTargetArea();
-            double estimatedDist = vision.distanceFromTa(ta);
+            double estimatedDist = getTyDist(target);
+            if (estimatedDist == Double.MAX_VALUE) return null;
 
             lastSeenTimer.reset();
             lastSeenDist = estimatedDist;
@@ -235,6 +236,8 @@ public class FindPathWithLimelight extends LinearOpMode {
                 Pose inter2 = new Pose((botTile.tileX * 24 + 12), (targetTile.tileY * 24 + 12), 0);
                 Path yx = Paths.curve(start, inter2, inter2, inter2, inter2, end).tangent();
                 if(CheckPathValidity.isPathValid(yx)) {
+                    System.out.println("y-x from " + start + " to " + end.x() + ", " + end.y()
+                            + " heading at middle " + yx.get(0.5).heading());
                     movingPath = yx;
                 } else {
                     System.out.println("y-x failed, trying y drop");
@@ -266,6 +269,7 @@ public class FindPathWithLimelight extends LinearOpMode {
         return (LIMELIGHT_HEIGHT - POLLEN_RADIUS) / Math.tan(Math.toRadians(result.getTargetYDegrees()));
         // return (LIMELIGHT_HEIGHT - POLLEN_RADIUS) / Math.tan(Math.toRadians(result.getTargetYDegrees())) / Math.cos(Math.toRadians(result.getTargetXDegrees()));
     }*/
+    /*
     public double getTyDist(LLResultTypes.DetectorResult target) {
         double tyDeg = target.getTargetYDegrees();
         double txDeg = target.getTargetXDegrees();
@@ -289,7 +293,33 @@ public class FindPathWithLimelight extends LinearOpMode {
         }
 
         return rawDist * correctionFactor;
+    }*/
+    public double getTyDist(LLResultTypes.DetectorResult target) {
+        double ty = target.getTargetYDegrees();
+        if (ty >= 0) return Double.MAX_VALUE;
+        double txRad = Math.toRadians(target.getTargetXDegrees());
+
+        if (ty >= CLOSE_TY) {
+            double depth = 7.6 / Math.tan(Math.toRadians(-ty));
+            return Math.hypot(depth + CAM_FORWARD, depth * Math.tan(txRad));
+        }
+
+        for (int i = 1; i < CLOSE.length; i++) {
+            if (ty >= CLOSE[i][0]) {
+                double[] a = CLOSE[i - 1], b = CLOSE[i];
+                return a[1] + (ty - a[0]) / (b[0] - a[0]) * (b[1] - a[1]);
+            }
+        }
+        return CLOSE[CLOSE.length - 1][1];
     }
+    private static final double CAM_FORWARD = 7.0;
+    private static final double CLOSE_TY = -17.83;
+
+    // {ty, distance from robot center}, TY descending
+    private static final double[][] CLOSE = {
+            {-17.83, 30.60}, {-18.27, 29.10}, {-18.76, 27.66}, {-19.33, 26.17},
+            {-19.97, 24.72}, {-20.73, 23.25}
+    };
     @Override
     public void runOpMode() {
         limelight = hardwareMap.get(Limelight3A.class, LIMELIGHT_NAME);
@@ -300,12 +330,13 @@ public class FindPathWithLimelight extends LinearOpMode {
 
         Follower follower = Constants.create(hardwareMap);
         Pose preStart = new Pose(72, 24, Math.PI / 2);
-        Pose start = new Pose(24, 84, 3 * Math.PI / 4);
+        Pose start = new Pose(0, 0, Math.PI / 6);
         Pose end = new Pose(24, 61, 0);
         Pose c1 = new Pose(132, 12, 0);
         Pose c2 = new Pose(12, 132, 0);
         follower.setPose(preStart);
         Path path = Paths.line(preStart, start).constant(start);
+        /*
         PrintWriter csvWriter = null;
         try {
             csvWriter = new PrintWriter(new FileWriter("CalibrationInfo.csv", false));
@@ -313,10 +344,20 @@ public class FindPathWithLimelight extends LinearOpMode {
             csvWriter.flush();
         } catch (IOException e) {
             e.printStackTrace();
+        }*/
+        PrintWriter lerpWriter = null;
+        try {
+            lerpWriter = new PrintWriter(new FileWriter("InterpolationInfo.csv", false));
+            lerpWriter.println("CoolCounter,RobotX,RobotY,TY");
+            lerpWriter.flush();
+        } catch (IOException e) {
+            e.printStackTrace();
         }
+
         telemetry.addData("Status", "ready");
         telemetry.update();
         waitForStart();
+        ElapsedTime still = new ElapsedTime();
         follower.follow(path);
         int coolCounter = 0;
         Path movingPath = Paths.curve(start, c1, c2, end).tangent();
@@ -338,22 +379,29 @@ public class FindPathWithLimelight extends LinearOpMode {
             double pos = (double) (Math.min(coolCounter, 1000) - 400) / 600;
             Point p = new Point(0,0);
             if(coolCounter > 400) {
-                //targetPose = findResult(currentPose);
-                //System.out.println(currentPose);
-                //System.out.println(targetPose.x() + " " + targetPose.y() + " " + targetPose.heading());
-                //movingPath = Paths.curve(start, end).tangent();
-                //movingPath = findValidPath(currentPose, targetPose);
-                //follower.follow(movingPath);
+                Pose found = findResult(currentPose);
+
+                if (follower.isBusy()) still.reset();
+
+                if (found != null && targetPose == null && still.milliseconds() > 500) {
+                    try {
+                        movingPath = findValidPath(currentPose, found);
+                        follower.follow(movingPath);
+                        targetPose = found;
+                    } catch (NoSuchElementException e) {
+                        telemetry.addData("path", "no valid path");
+                    }
+                }
                 //follower.hold(new Pose(currentPose.x(), currentPose.y(), 3 * Math.PI/4 - (Math.PI/2000 * (coolCounter - 400))));
-                follower.hold(new Pose(currentPose.x() + 1, currentPose.y(), 0));
+                //follower.hold(new Pose(currentPose.x(), currentPose.y() + 1, Math.PI / 2));
                 p.x = movingPath.get(pos).x();
                 p.y = movingPath.get(pos).y();
-                LLResultTypes.DetectorResult target = findTarget();
                 /*if(target != null) {
                     if(24 < findTarget().getTargetXDegrees() && findTarget().getTargetXDegrees() < 25)   System.out.printf("Right:   area=%.17f, tx=%.16f, dist=%.20f\n", target.getTargetArea(), target.getTargetXDegrees(), new HiveVision().distanceFromTa(target.getTargetArea()));
                     if(-1 < findTarget().getTargetXDegrees() && findTarget().getTargetXDegrees() < 1)    System.out.printf("Center: area=%.17f, tx=%.16f, dist=%.20f\n", target.getTargetArea(), target.getTargetXDegrees(), new HiveVision().distanceFromTa(target.getTargetArea()));
                     if(-25 < findTarget().getTargetXDegrees() && findTarget().getTargetXDegrees() < -24) System.out.printf("Left:  area=%.17f, tx=%.16f, dist=%.20f\n", target.getTargetArea(), target.getTargetXDegrees(), new HiveVision().distanceFromTa(target.getTargetArea()));
                 }*/
+                /*
                 if(target != null && csvWriter != null) {
                     telemetry.addData("tydist", getTyDist(target));
                     telemetry.addData("gdist", distanceFromDetection(target));
@@ -367,8 +415,21 @@ public class FindPathWithLimelight extends LinearOpMode {
                             distanceFromDetection(target)
                     );
                     csvWriter.flush();
-                }
+                }*/
+                /*
+                if (target != null && lerpWriter != null) {
+                    lerpWriter.printf("%d,%.15f,%.15f,%.15f\n",
+                            coolCounter,
+                            currentPose.x(),
+                            currentPose.y(),
+                            target.getTargetYDegrees()
+                    );
+                    lerpWriter.flush();
 
+                }*/
+                /*if(target != null) {
+                    telemetry.addData("error", getTyDist(target) / Math.hypot(84 - currentPose.x(), 144 - currentPose.y()));
+                }*/
             }
             findResult(currentPose);
 
