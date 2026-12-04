@@ -2,6 +2,7 @@ package org.ftcsim.viewer;
 
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.robotcore.hardware.Gamepad;
+import java.io.File;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.HashMap;
@@ -162,7 +163,12 @@ public class ViewerApp extends Application {
         Box floor = new Box(size, size, 0.6);
         floor.setTranslateZ(-0.3);
         PhongMaterial floorMat = new PhongMaterial(Color.WHITE);
-        floorMat.setDiffuseMap(tileTexture((int) Math.max(1, Math.round(size / 24.0))));
+        Image fieldImg = loadDefaultFieldTexture();
+        if (fieldImg != null) {
+            floorMat.setDiffuseMap(fieldImg);
+        } else {
+            floorMat.setDiffuseMap(tileTexture((int) Math.max(1, Math.round(size / 24.0))));
+        }
         floor.setMaterial(floorMat);
         fieldRoot.getChildren().add(floor);
         ballLayer = new Group();
@@ -288,6 +294,16 @@ public class ViewerApp extends Application {
         PhongMaterial m = new PhongMaterial(c);
         m.setSpecularColor(Color.gray(0.3));
         return m;
+    }
+
+    private static Image loadDefaultFieldTexture() {
+        File f = new File("biobuzz-field.png");
+        if (f.exists()) {
+            try {
+                return new Image(f.toURI().toString());
+            } catch (Exception ignored) {}
+        }
+        return null;
     }
 
     private static Image tileTexture(int tiles) {
