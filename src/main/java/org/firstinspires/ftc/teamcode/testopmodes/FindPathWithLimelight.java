@@ -152,10 +152,6 @@ public class FindPathWithLimelight extends LinearOpMode {
 
         return chosen;
     }
-    // Calibrated from TA_Distance_Constant_Calibration (Pollen, 3D distance in inches)
-    private static final double POLLEN_TA_K = 36.44;
-    // Scale Nectar K by diameter ratio (1.8 / 1.4 = 1.286) until calibrated on-field:
-    private static final double NECTAR_TA_K = POLLEN_TA_K * (1.8 / 1.4);
 
     public Pose findResult(Pose current) {
         LLResult result = limelight.getLatestResult();
@@ -186,46 +182,10 @@ public class FindPathWithLimelight extends LinearOpMode {
         }
         return null;
     }
-    /*
-    public Pose findResult(Pose current) {
-        HiveVision vision = new HiveVision();
-        LLResultTypes.DetectorResult target = findTarget();
-        Pose targetPose = null;
-        if (target != null) {
-            double tx = target.getTargetXDegrees();
-            // double ty = target.getTargetYDegrees(); // Remove after testing since it makes sense that it is not needed for yaw turn
-            double ta = target.getTargetArea();
-            double estimatedDist = getTyDist(target);
-            if (estimatedDist == Double.MAX_VALUE) return null;
-
-            lastSeenTimer.reset();
-            lastSeenDist = estimatedDist;
-
-            double turn = Range.clip(tx * TURN_KP, -MAX_TURN, MAX_TURN);
-            if (Math.abs(turn) < MIN_TURN) {
-                turn = Math.copySign(MIN_TURN, tx);
-            }
-
-            double fwd = CHASE_FWD_POWER;
-
-            state = State.CHASING;
-            vision.setIntake(INTAKE_POWER);
-            // drive(fwd, 0, turn);
-            double xDistance = estimatedDist * Math.cos(current.heading() - tx * Math.PI / 180);
-            double yDistance = estimatedDist * Math.sin(current.heading() - tx * Math.PI / 180);
-            targetPose = new Pose(current.x() + xDistance, current.y() + yDistance, 0);
-            telemetry.addData("data", "ed=%+.4f tx=%.4f heading=%.4f", estimatedDist, tx, current.heading());
-            telemetry.addData("estimated positions", "x=%+.4f y=%.4f", xDistance, yDistance);
-            telemetry.addData("target place estimation", "x=%+.4f y=%.4f", targetPose.x(), targetPose.y());
-            telemetry.addData("ball", "tx=%+.1f dist≈%.1f", tx, estimatedDist);
-
-        }
-        return targetPose;
-    }*/
     public Path findValidPath(Pose start, Pose end) {
         Path movingPath = null;
         Path initial = Paths.line(start, end).tangent();
-        if(CheckPathValidity.isPathValid(initial)) {
+        if (CheckPathValidity.isPathValid(initial)) {
             System.out.println("trying linear");
             movingPath = initial;
         } else {
@@ -238,14 +198,14 @@ public class FindPathWithLimelight extends LinearOpMode {
             System.out.println((botTile.tileY * 24 + 12));
             Pose inter = new Pose((targetTile.tileX * 24 + 12), (botTile.tileY * 24 + 12), 0);
             Path xy = Paths.curve(start, inter, inter, inter, inter, end).tangent();
-            if(CheckPathValidity.isPathValid(xy)) {
+            if (CheckPathValidity.isPathValid(xy)) {
                 movingPath = xy;
             } else {
                 // try y-x
                 System.out.println("x-y failed, trying y-x");
                 Pose inter2 = new Pose((botTile.tileX * 24 + 12), (targetTile.tileY * 24 + 12), 0);
                 Path yx = Paths.curve(start, inter2, inter2, inter2, inter2, end).tangent();
-                if(CheckPathValidity.isPathValid(yx)) {
+                if (CheckPathValidity.isPathValid(yx)) {
                     System.out.println("y-x from " + start + " to " + end.x() + ", " + end.y()
                             + " heading at middle " + yx.get(0.5).heading());
                     movingPath = yx;
@@ -255,14 +215,14 @@ public class FindPathWithLimelight extends LinearOpMode {
                     Pose inter3 = new Pose((botTile.tileX * 24 + 12), (botTile.tileY - 1) * 24 + 12, 0);
                     Pose inter4 = new Pose((targetTile.tileX * 24 + 12), (botTile.tileY - 1) * 24 + 12, 0);
                     Path below = Paths.curve(start, inter3, inter3, inter3, inter3, inter4, inter4, inter4, inter4, end).tangent();
-                    if(CheckPathValidity.isPathValid(below)) {
+                    if (CheckPathValidity.isPathValid(below)) {
                         movingPath = below;
                     } else {
                         System.out.println("y drop failed, trying y raise");
                         Pose inter5 = new Pose((botTile.tileX * 24 + 12), (botTile.tileY + 1) * 24 + 12, 0);
                         Pose inter6 = new Pose((targetTile.tileX * 24 + 12), (botTile.tileY + 1) * 24 + 12, 0);
                         Path above = Paths.curve(start, inter5, inter5, inter5, inter5, inter6, inter6, inter6, inter6, end).tangent();
-                        if(CheckPathValidity.isPathValid(above)) {
+                        if (CheckPathValidity.isPathValid(above)) {
                             movingPath = above;
                         } else {
                             // do nothing, how did it fail :(
@@ -275,35 +235,6 @@ public class FindPathWithLimelight extends LinearOpMode {
         }
         return movingPath;
     }
-    /*public double getTyDist(LLResultTypes.DetectorResult result) {
-        return (LIMELIGHT_HEIGHT - POLLEN_RADIUS) / Math.tan(Math.toRadians(result.getTargetYDegrees()));
-        // return (LIMELIGHT_HEIGHT - POLLEN_RADIUS) / Math.tan(Math.toRadians(result.getTargetYDegrees())) / Math.cos(Math.toRadians(result.getTargetXDegrees()));
-    }*/
-    /*
-    public double getTyDist(LLResultTypes.DetectorResult target) {
-        double tyDeg = target.getTargetYDegrees();
-        double txDeg = target.getTargetXDegrees();
-
-        if (tyDeg >= 0) return Double.MAX_VALUE;
-
-        double tyRad = Math.toRadians(-tyDeg);
-        double txRad = Math.toRadians(txDeg);
-
-        // 1. Raw trigonometric ground distance
-        double rawDist = (LIMELIGHT_HEIGHT - POLLEN_RADIUS) / Math.tan(tyRad) / Math.cos(txRad);
-
-        // 2. Base quadratic correction factor for mid-to-far range
-        double correctionFactor = 1.35 - (0.006 * rawDist) + (0.000035 * rawDist * rawDist);
-
-        // 3. Close-range linear correction for sub-30 inches
-        if (rawDist < 23.49) {
-            // Adds incremental linear scaling as distance drops from 30 down toward 22 inches
-            double closeRangeBoost = 0.023 * (23.49 - rawDist);
-            correctionFactor -= closeRangeBoost;
-        }
-
-        return rawDist * correctionFactor;
-    }*/
     public double getTyDist(LLResultTypes.DetectorResult target) {
         double ty = target.getTargetYDegrees();
         if (ty >= 0) return Double.MAX_VALUE;
@@ -346,23 +277,6 @@ public class FindPathWithLimelight extends LinearOpMode {
         Pose c2 = new Pose(12, 132, 0);
         follower.setPose(preStart);
         Path path = Paths.line(preStart, start).constant(start);
-        /*
-        PrintWriter csvWriter = null;
-        try {
-            csvWriter = new PrintWriter(new FileWriter("CalibrationInfo.csv", false));
-            csvWriter.println("CoolCounter,RobotX,RobotY,TX,TY,MeasuredTyDist,MeasuredTaDist");
-            csvWriter.flush();
-        } catch (IOException e) {
-            e.printStackTrace();
-        }*/
-        PrintWriter lerpWriter = null;
-        try {
-            lerpWriter = new PrintWriter(new FileWriter("InterpolationInfo.csv", false));
-            lerpWriter.println("CoolCounter,RobotX,RobotY,TY");
-            lerpWriter.flush();
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
         boolean looking = false;
         Pose lookPose = null;
         ElapsedTime ignore = new ElapsedTime();
@@ -372,12 +286,7 @@ public class FindPathWithLimelight extends LinearOpMode {
         ElapsedTime still = new ElapsedTime();
         follower.follow(path);
         int coolCounter = 0;
-        Path movingPath = Paths.curve(start, c1, c2, end).tangent();
-        Path badPath1 = Paths.curve(start, new Pose(50, 100, 0), end).tangent();
-        Path badPath2 = Paths.curve(start, new Pose(100, 50, 0), end).tangent();
-        // Path movingPath = Paths.line(trueStart, end2).tangent();
-        movingPath = findValidPath(start, end);
-        movingPath = Paths.line(start, end).linear(start, end);
+        Path movingPath = findValidPath(start, end);
         boolean currentButtonStateA = false;
         boolean previousButtonStateA = false;
         boolean wasPressedA = false;
