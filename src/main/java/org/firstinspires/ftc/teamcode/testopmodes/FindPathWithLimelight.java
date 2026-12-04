@@ -175,21 +175,11 @@ public class FindPathWithLimelight extends LinearOpMode {
             double tx = Math.toRadians(ball.getTargetXDegrees());
             double bearing = tx - Math.asin(CAM_FORWARD * Math.sin(tx) / dist);
             double angle = current.heading() - bearing;
-            Pose spot = new Pose(current.x() + dist * Math.cos(angle),
+            Pose target = new Pose(current.x() + dist * Math.cos(angle),
                     current.y() + dist * Math.sin(angle), 0);
             try {
-                Path path = findValidPath(current, spot);
-
-                Point end = new Point(spot.x(), spot.y());
-                double heading = path.get(1.0).heading();
-                double margin = 3;   // inches of extra clearance on each side
-                double len = CheckPathValidity.ROBOT_LENGTH + 2 * margin;
-                double wid = CheckPathValidity.ROBOT_WIDTH + 2 * margin;
-                if (CheckPathValidity.isColliding(end, heading, len, wid, CheckPathValidity.HIVE_LEFT_LINE)
-                        || CheckPathValidity.isColliding(end, heading, len, wid, CheckPathValidity.HIVE_RIGHT_LINE)) {
-                    continue;   // too close to a hive, try the next ball
-                }
-                return spot;
+                findValidPath(current, target);
+                return target;
             } catch (NoSuchElementException e) {
                 // unreachable, try the next ball
             }
