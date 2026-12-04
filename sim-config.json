@@ -14,7 +14,7 @@
   "balls": {
     "list": [
     ],
-    "random": { "seed": 42, "pollen": 10, "nectarRed": 0, "nectarBlue": 0,
+    "random": { "seed": 65, "pollen": 10, "nectarRed": 5, "nectarBlue": 5,
                 "marginIn": 10, "minSeparationIn": 6, "clearRadiusAroundStartIn": 20 }
   },
 

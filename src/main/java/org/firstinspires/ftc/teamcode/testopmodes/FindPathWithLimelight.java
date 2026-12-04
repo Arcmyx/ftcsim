@@ -157,26 +157,46 @@ public class FindPathWithLimelight extends LinearOpMode {
     // Scale Nectar K by diameter ratio (1.8 / 1.4 = 1.286) until calibrated on-field:
     private static final double NECTAR_TA_K = POLLEN_TA_K * (1.8 / 1.4);
 
-    public double distanceFromDetection(LLResultTypes.DetectorResult target) {
-        double ta = target.getTargetArea();
-        if (ta <= 0.0) return Double.MAX_VALUE;
+    public Pose findResult(Pose current) {
+        LLResult result = limelight.getLatestResult();
+        if (result == null || result.getStaleness() > MAX_STALENESS_MS) return null;
 
-        double txRad = Math.toRadians(target.getTargetXDegrees());
-        double cosTx = Math.cos(txRad);
+        List<LLResultTypes.DetectorResult> balls =
+                new java.util.ArrayList<>(result.getDetectorResults());
+        balls.sort((a, b) -> Double.compare(b.getTargetArea(), a.getTargetArea()));
 
-        // Select constant and target center height based on piece type
-        boolean isNectar = (target.getClassId() == CLASS_RED || target.getClassId() == CLASS_BLUE); // adjust to your Nectar class ID
-        double k = isNectar ? NECTAR_TA_K : POLLEN_TA_K;
-        double targetRadius = isNectar ? NECTAR_RADIUS : POLLEN_RADIUS;
+        for (LLResultTypes.DetectorResult ball : balls) {
+            if (!allowedClasses.contains(ball.getClassId())) continue;
+            if (ball.getConfidence() < MIN_CONF) continue;
 
-        // 1. Correct for off-axis pinhole perspective enlargement (cos^1.5(tx))
-        double dist3d = k / (Math.sqrt(ta) * Math.pow(cosTx, 1.5));
+            double dist = getTyDist(ball);
+            if (dist == Double.MAX_VALUE) continue;
 
-        // 2. Project 3D line-of-sight distance onto the 2D field plane
-        double deltaH = LIMELIGHT_HEIGHT - targetRadius;
-        double distSq = (dist3d * dist3d) - (deltaH * deltaH);
-        return distSq > 0 ? Math.sqrt(distSq) : 0.0;
+            double tx = Math.toRadians(ball.getTargetXDegrees());
+            double bearing = tx - Math.asin(CAM_FORWARD * Math.sin(tx) / dist);
+            double angle = current.heading() - bearing;
+            Pose spot = new Pose(current.x() + dist * Math.cos(angle),
+                    current.y() + dist * Math.sin(angle), 0);
+            try {
+                Path path = findValidPath(current, spot);
+
+                Point end = new Point(spot.x(), spot.y());
+                double heading = path.get(1.0).heading();
+                double margin = 3;   // inches of extra clearance on each side
+                double len = CheckPathValidity.ROBOT_LENGTH + 2 * margin;
+                double wid = CheckPathValidity.ROBOT_WIDTH + 2 * margin;
+                if (CheckPathValidity.isColliding(end, heading, len, wid, CheckPathValidity.HIVE_LEFT_LINE)
+                        || CheckPathValidity.isColliding(end, heading, len, wid, CheckPathValidity.HIVE_RIGHT_LINE)) {
+                    continue;   // too close to a hive, try the next ball
+                }
+                return spot;
+            } catch (NoSuchElementException e) {
+                // unreachable, try the next ball
+            }
+        }
+        return null;
     }
+    /*
     public Pose findResult(Pose current) {
         HiveVision vision = new HiveVision();
         LLResultTypes.DetectorResult target = findTarget();
@@ -211,7 +231,7 @@ public class FindPathWithLimelight extends LinearOpMode {
 
         }
         return targetPose;
-    }
+    }*/
     public Path findValidPath(Pose start, Pose end) {
         Path movingPath = null;
         Path initial = Paths.line(start, end).tangent();
@@ -326,7 +346,7 @@ public class FindPathWithLimelight extends LinearOpMode {
         limelight.pipelineSwitch(PIPELINE_INDEX);
         limelight.setPollRateHz(100);
         limelight.start();
-        allowedClasses = setOf(CLASS_YELLOW);
+        allowedClasses = setOf(CLASS_YELLOW, CLASS_RED, CLASS_BLUE);
 
         Follower follower = Constants.create(hardwareMap);
         Pose preStart = new Pose(72, 24, Math.PI / 2);
@@ -353,7 +373,9 @@ public class FindPathWithLimelight extends LinearOpMode {
         } catch (IOException e) {
             e.printStackTrace();
         }
-
+        boolean looking = false;
+        Pose lookPose = null;
+        ElapsedTime ignore = new ElapsedTime();
         telemetry.addData("Status", "ready");
         telemetry.update();
         waitForStart();
@@ -370,7 +392,7 @@ public class FindPathWithLimelight extends LinearOpMode {
         boolean previousButtonStateA = false;
         boolean wasPressedA = false;
         Pose targetPose = null;
-
+        Pose lastPose = follower.pose();
         while (opModeIsActive()) {
             currentButtonStateA = gamepad1.a;
             follower.update();
@@ -379,20 +401,28 @@ public class FindPathWithLimelight extends LinearOpMode {
             double pos = (double) (Math.min(coolCounter, 1000) - 400) / 600;
             Point p = new Point(0,0);
             if(coolCounter > 400) {
-                Pose found = findResult(currentPose);
-
-                if (follower.isBusy()) still.reset();
-
-                if (found != null && targetPose == null && still.milliseconds() > 500) {
-                    try {
-                        movingPath = findValidPath(currentPose, found);
-                        follower.follow(movingPath);
-                        targetPose = found;
-                    } catch (NoSuchElementException e) {
-                        telemetry.addData("path", "no valid path");
-                    }
-                } else {
-                    if(!follower.isBusy()) {
+                double turned = Math.IEEEremainder(currentPose.heading() - lastPose.heading(), 2 * Math.PI);
+                double moved = Math.hypot(currentPose.x() - lastPose.x(), currentPose.y() - lastPose.y());
+                if (follower.isBusy() || Math.abs(turned) > 0.005 || moved > 0.1) still.reset();
+                lastPose = currentPose;
+                telemetry.addData("ignorems", ignore.milliseconds());
+                if (!follower.isBusy()) {
+                    if (looking) {
+                        follower.hold(lookPose);                 // stopped, waiting for a fresh frame
+                        if (still.milliseconds() > 500) {
+                            Pose found = findResult(currentPose);
+                            if (found != null) {
+                                movingPath = findValidPath(currentPose, found);
+                                follower.follow(movingPath);
+                            } else {
+                                ignore.reset();                  // nothing legal, keep turning past it
+                            }
+                            looking = false;
+                        }
+                    } else if (ignore.milliseconds() > 1500 && findTarget() != null) {
+                        looking = true;                          // saw something, stop here
+                        lookPose = currentPose;
+                    } else {
                         follower.hold(new Pose(currentPose.x(), currentPose.y(), currentPose.heading() + 0.05));
                     }
                 }
@@ -435,7 +465,6 @@ public class FindPathWithLimelight extends LinearOpMode {
                     telemetry.addData("error", getTyDist(target) / Math.hypot(84 - currentPose.x(), 144 - currentPose.y()));
                 }*/
             }
-            findResult(currentPose);
 
             coolCounter++;
             previousButtonStateA = currentButtonStateA;
