@@ -39,7 +39,7 @@
 
   "limelight": {
     "name": "limelight",
-    "mount": { "xIn": 7, "yIn": 0, "zIn": 9, "tiltDownDeg": 0, "yawDeg": 0, "rollDeg": 0 },
+    "mount": { "xIn": 6, "yIn": 6, "zIn": 14, "tiltDownDeg": 0, "yawDeg": 0, "rollDeg": 0 },
     "resolution": { "w": 640, "h": 480 },
     "fovDeg": { "h": 54.5, "v": 42 },
     "fps": 10,

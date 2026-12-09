@@ -10,9 +10,7 @@ import com.qualcomm.hardware.limelightvision.LLResultTypes;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
-import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.util.ElapsedTime;
-import com.qualcomm.robotcore.util.Range;
 
 import org.firstinspires.ftc.teamcode.autonomous.tuning.Constants;
 
@@ -22,11 +20,7 @@ import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Set;
 
-import java.io.FileWriter;
-import java.io.PrintWriter;
-import java.io.IOException;
-
-@Autonomous(name = "FindPath")
+@Autonomous(name = "FindPathNew")
 public class FindPathWithLimelight extends LinearOpMode {
     private static Set<Integer> setOf(Integer... ids) {
         return new HashSet<>(Arrays.asList(ids));
@@ -165,12 +159,11 @@ public class FindPathWithLimelight extends LinearOpMode {
             if (!allowedClasses.contains(ball.getClassId())) continue;
             if (ball.getConfidence() < MIN_CONF) continue;
 
-            double dist = getTyDist(ball);
-            if (dist == Double.MAX_VALUE) continue;
+            double[] reading = getTyDist(ball);
+            if (reading == null) continue;
 
-            double tx = Math.toRadians(ball.getTargetXDegrees());
-            double bearing = tx - Math.asin(CAM_FORWARD * Math.sin(tx) / dist);
-            double angle = current.heading() - bearing;
+            double dist = reading[0];
+            double angle = current.heading() - reading[1];
             Pose target = new Pose(current.x() + dist * Math.cos(angle),
                     current.y() + dist * Math.sin(angle), 0);
             try {
@@ -235,13 +228,13 @@ public class FindPathWithLimelight extends LinearOpMode {
         }
         return movingPath;
     }
-    public double getTyDist(LLResultTypes.DetectorResult target) {
+    /*public double getTyDist(LLResultTypes.DetectorResult target) {
         double ty = target.getTargetYDegrees();
         if (ty >= 0) return Double.MAX_VALUE;
         double txRad = Math.toRadians(target.getTargetXDegrees());
 
         if (ty >= CLOSE_TY) {
-            double depth = 7.6 / Math.tan(Math.toRadians(-ty));
+            double depth = 12.6 / Math.tan(Math.toRadians(-ty));
             return Math.hypot(depth + CAM_FORWARD, depth * Math.tan(txRad));
         }
 
@@ -252,8 +245,21 @@ public class FindPathWithLimelight extends LinearOpMode {
             }
         }
         return CLOSE[CLOSE.length - 1][1];
+    }*/
+    private static final double CAM_FORWARD = 6.0;   // inches ahead of center
+    private static final double CAM_LEFT = 6.0;      // inches left of center
+
+    // returns {distance from robot center, bearing in radians (+ = right)}, or null
+    public double[] getTyDist(LLResultTypes.DetectorResult target) {
+        double ty = target.getTargetYDegrees();
+        if (ty >= 0) return null;
+
+        double depth = 12.6 / Math.tan(Math.toRadians(-ty));
+        double forward = depth + CAM_FORWARD;
+        double right = depth * Math.tan(Math.toRadians(target.getTargetXDegrees())) - CAM_LEFT;
+
+        return new double[]{Math.hypot(forward, right), Math.atan2(right, forward)};
     }
-    private static final double CAM_FORWARD = 7.0;
     private static final double CLOSE_TY = -17.83;
 
     // {ty, distance from robot center}, TY descending
