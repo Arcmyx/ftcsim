@@ -1,5 +1,5 @@
 {
-  "opMode": "org.firstinspires.ftc.teamcode.testopmodes.FindPath",
+  "opMode": "org.firstinspires.ftc.teamcode.testopmodes.FindPathBallCount",
   "opModeLoopHz": 100,
 
   "field": { "sizeIn": 144, "wallClamping": false },
@@ -13,6 +13,10 @@
 
   "balls": {
     "list": [
+      { "type": "pollen", "x": -54.92, "y": -17.15 },
+      { "type": "pollen", "x": -55.3, "y": 19.06 },
+      { "type": "pollen", "x": -40.87, "y": 17.29 },
+      { "type": "pollen", "x": -41.25, "y": -20.32 }
     ],
     "random": { "seed": 65, "pollen": 10, "nectarRed": 5, "nectarBlue": 5,
                 "marginIn": 10, "minSeparationIn": 6, "clearRadiusAroundStartIn": 20 }

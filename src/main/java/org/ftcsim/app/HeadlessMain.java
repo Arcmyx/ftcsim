@@ -46,9 +46,10 @@ public final class HeadlessMain {
             Thread.sleep(1000);
             Pose p = sim.pose();
             List<String> lines = tel.latest();
-            System.out.printf("t=%2ds pose=(%.1f, %.1f, %.0fdeg) balls=%d/%d collected(pollen=%d red=%d blue=%d) | %s%n",
+            System.out.printf("t=%2ds pose=(%.1f, %.1f, %.0fdeg) balls=%d/%d collected(pollen=%d red=%d blue=%d) held=%d/%d | %s%n",
                     ++sec, p.x, p.y, Math.toDegrees(p.heading), sim.world().remaining(), total,
                     sim.world().collectedPollen(), sim.world().collectedRed(), sim.world().collectedBlue(),
+                    sim.hardware().ballCounter.getBallCount(), sim.hardware().ballCounter.getCapacity(),
                     String.join(" ; ", lines));
         }
         if (runner.error() != null) System.out.println("ERROR: " + runner.error());

@@ -21,6 +21,7 @@ public class SimConfig {
     public Robot robot = new Robot();
     public Limelight limelight = new Limelight();
     public Pinpoint pinpoint = new Pinpoint();
+    public BallCounter ballCounter = new BallCounter();
     public List<String> extraMotors = new ArrayList<>();
 
     public static class ClassInfo {
@@ -92,6 +93,12 @@ public class SimConfig {
         public String pipelineType = "pipe_detector";
         /** pipelines.get(i) = allowed class ids for pipeline i; null entry or missing index = all classes. */
         public List<int[]> pipelines = new ArrayList<>();
+    }
+
+    public static class BallCounter {
+        public String name = "ballCounter";
+        /** Max balls the robot can hold; further collected balls are consumed but the count stays capped. */
+        public int capacity = 4;
     }
 
     public static class Pinpoint {

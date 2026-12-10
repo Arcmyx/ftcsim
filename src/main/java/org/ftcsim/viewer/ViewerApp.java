@@ -47,6 +47,7 @@ import javafx.scene.transform.Translate;
 import javafx.stage.Stage;
 import org.ftcsim.config.ConfigLoader;
 import org.ftcsim.config.SimConfig;
+import org.ftcsim.hardware.BallCounter;
 import org.ftcsim.runner.OpModeRunner;
 import org.ftcsim.runner.SimTelemetry;
 import org.ftcsim.sim.Ball;
@@ -114,6 +115,7 @@ public class ViewerApp extends Application {
         telArea.setStyle("-fx-font-family: monospace;");
         Label help = new Label("Keys: W/A/S/D left stick | J/L right stick x | I/K right stick y\n"
                 + "F right bumper | G left bumper | arrows d-pad | Z/X/C/V a/b/x/y\n"
+                + "Numpad 0 launch one ball | Numpad 1 launch all balls\n"
                 + "Mouse: drag = orbit, scroll = zoom");
         help.setWrapText(true);
 
@@ -127,7 +129,11 @@ public class ViewerApp extends Application {
         root.setRight(right);
 
         Scene scene = new Scene(root, 1280, 780);
-        scene.addEventFilter(KeyEvent.KEY_PRESSED, e -> { keys.add(e.getCode()); e.consume(); });
+        scene.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
+            // keys.add is false for OS auto-repeat events, so launches fire once per physical press.
+            if (keys.add(e.getCode())) onKeyDown(e.getCode());
+            e.consume();
+        });
         scene.addEventFilter(KeyEvent.KEY_RELEASED, e -> { keys.remove(e.getCode()); e.consume(); });
         stage.setTitle("FTC Sim");
         stage.setScene(scene);
@@ -333,6 +339,13 @@ public class ViewerApp extends Application {
         return (keys.contains(pos) ? 1f : 0f) - (keys.contains(neg) ? 1f : 0f);
     }
 
+    /** One-shot (edge-triggered) key actions that are not gamepad state. */
+    private void onKeyDown(KeyCode code) {
+        BallCounter counter = sim.hardware().ballCounter;
+        if (code == KeyCode.NUMPAD0) counter.launchOne();
+        else if (code == KeyCode.NUMPAD1) counter.launchAll();
+    }
+
     private void updateInput() {
         g1.left_stick_x = axis(KeyCode.D, KeyCode.A);
         g1.left_stick_y = axis(KeyCode.S, KeyCode.W);      // SDK: stick up = -1
@@ -414,10 +427,12 @@ public class ViewerApp extends Application {
         String ppStr = pp != null ? String.format("%nPinpoint: x=%.1fmm, y=%.1fmm, hd=%.1f° (%s)", 
                 pp.getPosX(), pp.getPosY(), Math.toDegrees(pp.getHeading()), pp.getDeviceStatus()) : "";
         String err = runner.error() == null ? "" : "\n" + runner.error();
+        BallCounter bc = sim.hardware().ballCounter;
         statusLabel.setText(String.format(
-                "state: %s   t=%.1fs%npose: (%.1f, %.1f) %.0f deg%nballs left: %d   collected: P%d R%d B%d%ncamera: %.0f fps, pipeline %d%s%s",
+                "state: %s   t=%.1fs%npose: (%.1f, %.1f) %.0f deg%nballs left: %d   collected: P%d R%d B%d%nheld: %d/%d%ncamera: %.0f fps, pipeline %d%s%s",
                 runner.state(), sim.simSeconds(), p.x, p.y, Math.toDegrees(p.heading),
                 sim.world().remaining(), sim.world().collectedPollen(), sim.world().collectedRed(), sim.world().collectedBlue(),
+                bc.getBallCount(), bc.getCapacity(),
                 cam.getMeasuredFps(), cam.getPipeline(), ppStr, err));
         telArea.setText(String.join("\n", tel.latest()));
     }

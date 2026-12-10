@@ -128,6 +128,10 @@ public final class ConfigLoader {
                 ll.pipelines.add(null);
             }
         }
+        Map<String, Object> bc = obj(m, "ballCounter");
+        c.ballCounter.name = str(bc, "name", c.ballCounter.name);
+        c.ballCounter.capacity = (int) num(bc, "capacity", c.ballCounter.capacity);
+
         validate(c);
         return c;
     }
@@ -139,6 +143,7 @@ public final class ConfigLoader {
         if (l.widthPx <= 0 || l.heightPx <= 0 || l.hFovDeg <= 0 || l.hFovDeg >= 180 || l.vFovDeg <= 0 || l.vFovDeg >= 180)
             throw new IllegalArgumentException("limelight resolution/fov invalid");
         if (l.fps <= 0) throw new IllegalArgumentException("limelight.fps must be > 0");
+        if (c.ballCounter.capacity < 0) throw new IllegalArgumentException("ballCounter.capacity must be >= 0");
     }
 
     private static BallType parseType(String s) {

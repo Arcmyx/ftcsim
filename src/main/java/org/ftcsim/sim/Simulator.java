@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.locks.LockSupport;
 import org.ftcsim.config.SimConfig;
+import org.ftcsim.hardware.BallCounter;
 import org.ftcsim.hardware.SimMotor;
 
 /**
@@ -25,6 +26,7 @@ public final class Simulator {
         public Limelight3A limelight;
         public CameraSim camera;
         public GoBildaPinpointDriver pinpoint;
+        public BallCounter ballCounter;
     }
 
     public final SimConfig cfg;
@@ -78,6 +80,8 @@ public final class Simulator {
                 h.pinpoint = new GoBildaPinpointDriver(cfg.pinpoint.name, this);
                 h.map.put(cfg.pinpoint.name, h.pinpoint);
             }
+            h.ballCounter = new BallCounter(cfg.ballCounter.name, cfg.ballCounter.capacity);
+            h.map.put(cfg.ballCounter.name, h.ballCounter);
             h.camera.start();
             hw = h;
         }
@@ -186,7 +190,7 @@ public final class Simulator {
             double dx = b.x - x, dy = b.y - y;
             double lx = dx * c + dy * s, ly = -dx * s + dy * c;
             double nx = Math.max(x0, Math.min(x1, lx)), ny = Math.max(-hy, Math.min(hy, ly));
-            if (Math.hypot(lx - nx, ly - ny) <= b.radius) world.remove(b);
+            if (Math.hypot(lx - nx, ly - ny) <= b.radius && world.remove(b)) h.ballCounter.addBall();
         }
     }
 }
