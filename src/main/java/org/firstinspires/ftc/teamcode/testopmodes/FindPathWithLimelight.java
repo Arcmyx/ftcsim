@@ -219,8 +219,25 @@ public class FindPathWithLimelight extends LinearOpMode {
                             movingPath = above;
                         } else {
                             // do nothing, how did it fail :(
-                            System.out.println("y raise failed, no path found");
-                            throw new NoSuchElementException("path not found");
+                            System.out.println("y raise failed, trying x left"); // only if both ball and bot are aligned with the hive
+                            Pose inter7 = new Pose((botTile.tileX - 1) * 24 + 12, (botTile.tileY) * 24 + 12, 0);
+                            Pose inter8 = new Pose((botTile.tileX - 1) * 24 + 12, (targetTile.tileY) * 24 + 12, 0);
+                            Path left = Paths.curve(start, inter7, inter7, inter7, inter7, inter8, inter8, inter8, inter8, end).tangent();
+                            if (CheckPathValidity.isPathValid(left)) {
+                                movingPath = left;
+                            } else {
+                                System.out.println("x left failed, trying x right");
+                                Pose inter9 = new Pose((botTile.tileX + 1) * 24 + 12, (botTile.tileY) * 24 + 12, 0);
+                                Pose inter10 = new Pose((botTile.tileX + 1) * 24 + 12, (targetTile.tileY) * 24 + 12, 0);
+                                Path right = Paths.curve(start, inter9, inter9, inter9, inter9, inter10, inter10, inter10, inter10, end).tangent();
+                                if (CheckPathValidity.isPathValid(right)) {
+                                    movingPath = right;
+                                } else {
+                                    System.out.println("x right failed, no path found");
+                                    throw new NoSuchElementException("path not found");
+                                }
+                            }
+
                         }
                     }
                 }

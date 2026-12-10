@@ -31,8 +31,8 @@ public class FindPath extends LinearOpMode {
     public void runOpMode() {
         Follower follower = Constants.create(hardwareMap);
         Pose preStart = new Pose(72, 24, Math.PI / 2);
-        Pose start = new Pose(12, 84, Math.PI / 2);
-        Pose end = new Pose(123, 60, Math.PI / 2);
+        Pose start = new Pose(48, 24, Math.PI / 2);
+        Pose end = new Pose(48, 120, Math.PI / 2);
         Pose c1 = new Pose(132, 12, 0);
         Pose c2 = new Pose(12, 132, 0);
         follower.setPose(preStart);
@@ -47,7 +47,8 @@ public class FindPath extends LinearOpMode {
         Path badPath2 = Paths.curve(start, new Pose(100, 50, 0), end).tangent();
         // Path movingPath = Paths.line(trueStart, end2).tangent();
         Path initial = Paths.line(start, end).tangent();
-        if(CheckPathValidity.isPathValid(initial)) {
+        movingPath = new FindPathWithLimelight().findValidPath(start, end);
+        /*if(CheckPathValidity.isPathValid(initial)) {
             System.out.println("Travelling to initial linear path!");
             movingPath = initial;
         } else {
@@ -86,7 +87,7 @@ public class FindPath extends LinearOpMode {
                     }
                 }
             }
-        }
+        }*/
         while (opModeIsActive()) {
             follower.update();
             Pose currentPose = follower.pose();

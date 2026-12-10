@@ -1,5 +1,5 @@
 {
-  "opMode": "org.firstinspires.ftc.teamcode.testopmodes.FindPathWithLimelight",
+  "opMode": "org.firstinspires.ftc.teamcode.testopmodes.FindPath",
   "opModeLoopHz": 100,
 
   "field": { "sizeIn": 144, "wallClamping": false },
