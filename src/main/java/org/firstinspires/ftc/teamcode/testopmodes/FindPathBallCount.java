@@ -66,6 +66,7 @@ public class FindPathBallCount extends LinearOpMode {
             SHOOTING
         }
         State status = State.IDLE;
+        FindPathWithLimelight finder = new FindPathWithLimelight(limelight, telemetry);
         while (opModeIsActive()) {
             follower.update();
             Pose currentPose = follower.pose();
@@ -76,7 +77,7 @@ public class FindPathBallCount extends LinearOpMode {
             double pos = (double) (Math.min(coolCounter, 1000) - 400) / 600;
             Point p = new Point(0,0);
             count = counter.getBallCount();
-            FindPathWithLimelight finder = new FindPathWithLimelight(limelight, telemetry);
+
             if (coolCounter > 400) {
                 p.x = movingPath.get(pos).x();
                 p.y = movingPath.get(pos).y();

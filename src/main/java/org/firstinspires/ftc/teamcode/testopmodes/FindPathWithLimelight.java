@@ -250,7 +250,7 @@ public class FindPathWithLimelight extends LinearOpMode {
         return CLOSE[CLOSE.length - 1][1];
     }*/
     public void chase(Follower follower, Pose currentPose) {
-        Pose lastPose = follower.pose();
+        if (lastPose == null) lastPose = currentPose;
         double turned = Math.IEEEremainder(currentPose.heading() - lastPose.heading(), 2 * Math.PI);
         double moved = Math.hypot(currentPose.x() - lastPose.x(), currentPose.y() - lastPose.y());
         if (follower.isBusy() || Math.abs(turned) > 0.005 || moved > 0.1) still.reset();
