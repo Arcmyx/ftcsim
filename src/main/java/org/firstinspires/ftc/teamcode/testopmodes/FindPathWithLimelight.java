@@ -22,11 +22,13 @@ import java.util.Set;
 
 @Autonomous(name = "FindPathNew")
 public class FindPathWithLimelight extends LinearOpMode {
+
+
     private static Set<Integer> setOf(Integer... ids) {
         return new HashSet<>(Arrays.asList(ids));
     }
     // NOTE: THESE INSTANCE VARS COPIED FROM HiveVision.java!!!
-    private static final String LIMELIGHT_NAME = "limelight";
+    public static final String LIMELIGHT_NAME = "limelight";
     public static int PIPELINE_INDEX = 0;
 
     private static final int CLASS_YELLOW = 0;
@@ -41,31 +43,6 @@ public class FindPathWithLimelight extends LinearOpMode {
 
     public static double LOCK_GATE_DEG = 12.0;
     public static long LOCK_LOST_MS = 300;
-    public static double CHASE_FWD_POWER = -0.40; // Be ready to change this if the robot flies backwards!
-    public static double TURN_KP = -0.015; // TODO tune PID
-    public static double MIN_TURN = 0.08;
-    public static double MAX_TURN = 0.60;
-    public static double SEARCH_TURN = 0.30;
-
-    private static final double TA_DISTANCE_K = 55.0 * Math.sqrt(0.280); // TODO use limelight dashboard to tune the screen area-to-distance constant ratio (55cm away is 0.28 percent cover)
-
-    // public static double PICKUP_TA = 0.0; // Probably unnecessary
-    // TODO If these are part of robot, talk to Dirk about changing these values to ours
-    public static double COAST_MAX_DIST = 26.0;
-    public static double COAST_POWER = 0.25;
-    public static long COAST_MS = 450;
-    public static long TARGET_LOSS_GRACE_MS = 250; // Prevents flickering when target is lost briefly
-    public static long PICKUP_DWELL_MS = 600;
-    public static double INTAKE_POWER = 1.0;
-
-    private static final String MOTOR_LF = "fl";
-    private static final String MOTOR_RF = "fr";
-    private static final String MOTOR_LB = "bl";
-    private static final String MOTOR_RB = "br";
-    private static final String INTAKE = "intake";
-    private static final double LIMELIGHT_HEIGHT = 9.0;
-    private static final double POLLEN_RADIUS = 1.4;
-    private static final double NECTAR_RADIUS = 1.8;
 
     private enum State {
         SEARCHING,
@@ -78,9 +55,6 @@ public class FindPathWithLimelight extends LinearOpMode {
     private GoBildaPinpointDriver pinpoint;
 
     private State state = State.SEARCHING;
-
-    private final ElapsedTime lastSeenTimer = new ElapsedTime();
-    private final ElapsedTime pickupTimer = new ElapsedTime();
     private final ElapsedTime lockAge = new ElapsedTime();
 
     private double lastSeenDist = Double.MAX_VALUE;
@@ -89,6 +63,18 @@ public class FindPathWithLimelight extends LinearOpMode {
 
     private boolean rightBumperPrev = false;
     private boolean autoChaseActive = false;
+    private Pose lookPose = null;
+    private Pose lastPose = null;
+    private boolean looking = false;
+    private final ElapsedTime ignore = new ElapsedTime();
+    private final ElapsedTime still = new ElapsedTime();
+    public FindPathWithLimelight() {} // For FTC
+    public FindPathWithLimelight(Limelight3A limelight, org.firstinspires.ftc.robotcore.external.Telemetry telemetry) { // For me
+        this.limelight = limelight;
+        this.telemetry = telemetry;
+        this.ignore.reset();
+        this.still.reset();
+    }
     private void clearLock() {
         lockTx = null;
         lockTy = null;
@@ -263,6 +249,33 @@ public class FindPathWithLimelight extends LinearOpMode {
         }
         return CLOSE[CLOSE.length - 1][1];
     }*/
+    public void chase(Follower follower, Pose currentPose) {
+        Pose lastPose = follower.pose();
+        double turned = Math.IEEEremainder(currentPose.heading() - lastPose.heading(), 2 * Math.PI);
+        double moved = Math.hypot(currentPose.x() - lastPose.x(), currentPose.y() - lastPose.y());
+        if (follower.isBusy() || Math.abs(turned) > 0.005 || moved > 0.1) still.reset();
+        lastPose = currentPose;
+        if (!follower.isBusy()) {
+            if (looking) {
+                follower.hold(lookPose);                 // stopped, waiting for a fresh frame
+                if (still.milliseconds() > 500) {
+                    Pose found = findResult(currentPose);
+                    if (found != null) {
+                        Path movingPath = findValidPath(currentPose, found);
+                        follower.follow(movingPath);
+                    } else {
+                        ignore.reset();                  // nothing legal, keep turning past it
+                    }
+                    looking = false;
+                }
+            } else if (ignore.milliseconds() > 1500 && findTarget() != null) {
+                looking = true;                          // saw something, stop here
+                lookPose = currentPose;
+            } else {
+                follower.hold(new Pose(currentPose.x(), currentPose.y(), currentPose.heading() + 0.05));
+            }
+        }
+    }
     private static final double CAM_FORWARD = 6.0;   // inches ahead of center
     private static final double CAM_LEFT = 6.0;      // inches left of center
 
@@ -300,29 +313,21 @@ public class FindPathWithLimelight extends LinearOpMode {
         Pose c2 = new Pose(12, 132, 0);
         follower.setPose(preStart);
         Path path = Paths.line(preStart, start).constant(start);
-        boolean looking = false;
-        Pose lookPose = null;
-        ElapsedTime ignore = new ElapsedTime();
+
         telemetry.addData("Status", "ready");
         telemetry.update();
         waitForStart();
-        ElapsedTime still = new ElapsedTime();
         follower.follow(path);
         int coolCounter = 0;
-        Path movingPath = findValidPath(start, end);
-        boolean currentButtonStateA = false;
-        boolean previousButtonStateA = false;
-        boolean wasPressedA = false;
-        Pose targetPose = null;
-        Pose lastPose = follower.pose();
+        Pose lookPose = null;
+        boolean looking = false;
         while (opModeIsActive()) {
-            currentButtonStateA = gamepad1.a;
             follower.update();
             Pose currentPose = follower.pose();
-            wasPressedA = currentButtonStateA && !previousButtonStateA;
             double pos = (double) (Math.min(coolCounter, 1000) - 400) / 600;
             Point p = new Point(0,0);
             if(coolCounter > 400) {
+                /*Pose lastPose = follower.pose();
                 double turned = Math.IEEEremainder(currentPose.heading() - lastPose.heading(), 2 * Math.PI);
                 double moved = Math.hypot(currentPose.x() - lastPose.x(), currentPose.y() - lastPose.y());
                 if (follower.isBusy() || Math.abs(turned) > 0.005 || moved > 0.1) still.reset();
@@ -334,7 +339,7 @@ public class FindPathWithLimelight extends LinearOpMode {
                         if (still.milliseconds() > 500) {
                             Pose found = findResult(currentPose);
                             if (found != null) {
-                                movingPath = findValidPath(currentPose, found);
+                                Path movingPath = findValidPath(currentPose, found);
                                 follower.follow(movingPath);
                             } else {
                                 ignore.reset();                  // nothing legal, keep turning past it
@@ -347,49 +352,15 @@ public class FindPathWithLimelight extends LinearOpMode {
                     } else {
                         follower.hold(new Pose(currentPose.x(), currentPose.y(), currentPose.heading() + 0.05));
                     }
-                }
-                //follower.hold(new Pose(currentPose.x(), currentPose.y(), 3 * Math.PI/4 - (Math.PI/2000 * (coolCounter - 400))));
-                //follower.hold(new Pose(currentPose.x(), currentPose.y() + 1, Math.PI / 2));
-                p.x = movingPath.get(pos).x();
-                p.y = movingPath.get(pos).y();
-                /*if(target != null) {
-                    if(24 < findTarget().getTargetXDegrees() && findTarget().getTargetXDegrees() < 25)   System.out.printf("Right:   area=%.17f, tx=%.16f, dist=%.20f\n", target.getTargetArea(), target.getTargetXDegrees(), new HiveVision().distanceFromTa(target.getTargetArea()));
-                    if(-1 < findTarget().getTargetXDegrees() && findTarget().getTargetXDegrees() < 1)    System.out.printf("Center: area=%.17f, tx=%.16f, dist=%.20f\n", target.getTargetArea(), target.getTargetXDegrees(), new HiveVision().distanceFromTa(target.getTargetArea()));
-                    if(-25 < findTarget().getTargetXDegrees() && findTarget().getTargetXDegrees() < -24) System.out.printf("Left:  area=%.17f, tx=%.16f, dist=%.20f\n", target.getTargetArea(), target.getTargetXDegrees(), new HiveVision().distanceFromTa(target.getTargetArea()));
                 }*/
-                /*
-                if(target != null && csvWriter != null) {
-                    telemetry.addData("tydist", getTyDist(target));
-                    telemetry.addData("gdist", distanceFromDetection(target));
-                    csvWriter.printf("%d,%.15f,%.15f,%.15f,%.15f,%.15f,%.15f\n",
-                            coolCounter,
-                            currentPose.x(),
-                            currentPose.y(),
-                            target.getTargetXDegrees(),
-                            target.getTargetYDegrees(),
-                            getTyDist(target),
-                            distanceFromDetection(target)
-                    );
-                    csvWriter.flush();
-                }*/
-                /*
-                if (target != null && lerpWriter != null) {
-                    lerpWriter.printf("%d,%.15f,%.15f,%.15f\n",
-                            coolCounter,
-                            currentPose.x(),
-                            currentPose.y(),
-                            target.getTargetYDegrees()
-                    );
-                    lerpWriter.flush();
-
-                }*/
-                /*if(target != null) {
-                    telemetry.addData("error", getTyDist(target) / Math.hypot(84 - currentPose.x(), 144 - currentPose.y()));
-                }*/
+                chase(follower, currentPose);
+                p.x = follower.pose().x();
+                p.y = follower.pose().y();
             }
 
             coolCounter++;
-            previousButtonStateA = currentButtonStateA;
+
+            telemetry.addData("ignorems", ignore.milliseconds());
             telemetry.addData("x: ", p.x);
             telemetry.addData("y: ", p.y);
             telemetry.addData("cool: ", coolCounter);

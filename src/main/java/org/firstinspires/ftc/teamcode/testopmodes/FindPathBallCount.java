@@ -4,15 +4,38 @@ import com.pedropathing.api.Paths;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;
 import com.pedropathing.paths.Path;
+import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 
 import org.firstinspires.ftc.teamcode.autonomous.tuning.Constants;
 import org.ftcsim.hardware.BallCounter;
+
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
+
 @Autonomous(name = "FindPathBallCount")
 public class FindPathBallCount extends LinearOpMode {
-        @Override
+    private static Set<Integer> setOf(Integer... ids) {
+        return new HashSet<>(Arrays.asList(ids));
+    }
+    private Limelight3A limelight;
+    public static final String LIMELIGHT_NAME = "limelight";
+    public static int PIPELINE_INDEX = 0;
+    private static final int CLASS_YELLOW = 0;
+    private static final int CLASS_RED = 1;
+    private static final int CLASS_BLUE = 2;
+
+    private Set<Integer> allowedClasses =
+            new HashSet<>(Arrays.asList(CLASS_RED, CLASS_BLUE, CLASS_YELLOW));
+    @Override
     public void runOpMode() {
+        limelight = hardwareMap.get(Limelight3A.class, LIMELIGHT_NAME);
+        limelight.pipelineSwitch(PIPELINE_INDEX);
+        limelight.setPollRateHz(100);
+        limelight.start();
+        allowedClasses = setOf(CLASS_YELLOW, CLASS_RED, CLASS_BLUE);
         Follower follower = Constants.create(hardwareMap);
         Pose preStart = new Pose(72, 24, Math.PI / 2);
         Pose start = new Pose(24, 12, Math.PI / 2);
@@ -46,19 +69,20 @@ public class FindPathBallCount extends LinearOpMode {
         while (opModeIsActive()) {
             follower.update();
             Pose currentPose = follower.pose();
-            if (status != State.IDLE && status != State.SHOOTING && !follower.isBusy()) {
+            if (status == State.SHOOTPATH && !follower.isBusy()) {
                 status = State.IDLE;
             }
             int shootStart = 0;
             double pos = (double) (Math.min(coolCounter, 1000) - 400) / 600;
             Point p = new Point(0,0);
             count = counter.getBallCount();
+            FindPathWithLimelight finder = new FindPathWithLimelight(limelight, telemetry);
             if (coolCounter > 400) {
                 p.x = movingPath.get(pos).x();
                 p.y = movingPath.get(pos).y();
                 if (status == State.IDLE) {
                     if (count < 4) {
-                        follower.follow(searchPath);
+                        //follower.follow(searchPath);
                         status = State.BALLCHASE;
                     } else {
                         double dist = Math.hypot(currentPose.x() - launchPose.x(), currentPose.y() - launchPose.y());
@@ -70,6 +94,13 @@ public class FindPathBallCount extends LinearOpMode {
                             follower.follow(shootingPath);
                             status = State.SHOOTPATH;
                         }
+                    }
+                }
+                if (status == State.BALLCHASE) {
+                    if (count >= 4) {
+                        status = State.IDLE;
+                    } else {
+                        finder.chase(follower, currentPose);
                     }
                 }
                 if (status == State.SHOOTING) {
