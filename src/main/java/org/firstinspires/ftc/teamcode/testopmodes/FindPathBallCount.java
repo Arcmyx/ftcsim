@@ -31,7 +31,7 @@ public class FindPathBallCount extends LinearOpMode {
         Path badPath2 = Paths.curve(start, new Pose(100, 50, 0), end).tangent();
         // Path movingPath = Paths.line(trueStart, end2).tangent();
         Path initial = Paths.line(start, end).tangent();
-
+        Pose launchPose = new Pose(60, 24);
         movingPath = new FindPathWithLimelight().findValidPath(start, end);
         Path searchPath = Paths.curve(start, new Pose(0, 141.5, 0), new Pose(48, 141.5, 0), start).tangent();
         BallCounter counter = hardwareMap.get(BallCounter.class, "ballCounter");
@@ -46,18 +46,39 @@ public class FindPathBallCount extends LinearOpMode {
         while (opModeIsActive()) {
             follower.update();
             Pose currentPose = follower.pose();
-            if (status != State.IDLE && !follower.isBusy()) {
+            if (status != State.IDLE && status != State.SHOOTING && !follower.isBusy()) {
                 status = State.IDLE;
             }
+            int shootStart = 0;
             double pos = (double) (Math.min(coolCounter, 1000) - 400) / 600;
             Point p = new Point(0,0);
             count = counter.getBallCount();
             if (coolCounter > 400) {
                 p.x = movingPath.get(pos).x();
                 p.y = movingPath.get(pos).y();
-                if ((count == 0 && status == State.IDLE) || (count < 4 && count > 0 && status != State.SHOOTING)) {
-                    follower.follow(searchPath);
-                    status = State.BALLCHASE;
+                if (status == State.IDLE) {
+                    if (count < 4) {
+                        follower.follow(searchPath);
+                        status = State.BALLCHASE;
+                    } else {
+                        double dist = Math.hypot(currentPose.x() - launchPose.x(), currentPose.y() - launchPose.y());
+                        if (dist < 1.0) {
+                            status = State.SHOOTING;
+                            shootStart = coolCounter;
+                        } else {
+                            Path shootingPath = new FindPathWithLimelight().findValidPath(currentPose, launchPose).constant(Math.PI / 2);
+                            follower.follow(shootingPath);
+                            status = State.SHOOTPATH;
+                        }
+                    }
+                }
+                if (status == State.SHOOTING) {
+                    if (count == 0) {
+                        status = State.IDLE;
+                    } else if ((coolCounter - shootStart) % 40 == 0) {
+                        counter.launchOne();
+                        System.out.println("Kapow! We score!");
+                    }
                 }
             }
             coolCounter++;
