@@ -44,25 +44,12 @@ public class FindPathWithLimelight extends LinearOpMode {
     public static double LOCK_GATE_DEG = 12.0;
     public static long LOCK_LOST_MS = 300;
 
-    private enum State {
-        SEARCHING,
-        CHASING,
-        COASTING,
-        PICKUP
-    }
-
     private Limelight3A limelight;
-    private GoBildaPinpointDriver pinpoint;
-
-    private State state = State.SEARCHING;
     private final ElapsedTime lockAge = new ElapsedTime();
 
-    private double lastSeenDist = Double.MAX_VALUE;
     private Double lockTx = null;
     private Double lockTy = null;
 
-    private boolean rightBumperPrev = false;
-    private boolean autoChaseActive = false;
     private Pose lookPose = null;
     private Pose lastPose = null;
     private boolean looking = false;
@@ -84,7 +71,10 @@ public class FindPathWithLimelight extends LinearOpMode {
             clearLock();
         }
     }
-    public static double NEARBY_RADIUS_IN = 8.0;
+    private static final double INTAKE_REACH = 4.25; // if these 3 vars are changed in testing, also change it in the sim config
+    private static final double ROBOT_WIDTH = 14.5;
+    private static final double ROBOT_LENGTH = 14.5;
+    public static double NEARBY_RADIUS_IN = Math.sqrt(Math.pow(ROBOT_WIDTH, 2) + Math.pow(ROBOT_LENGTH + INTAKE_REACH, 2)) / 2;
 
     private static String className(int classId) {
         return switch (classId) {
@@ -94,22 +84,33 @@ public class FindPathWithLimelight extends LinearOpMode {
             default -> "class " + classId;
         };
     }
+    public static class NearbyBall {
+        public final String type;
+        public final double x; // inches right of target (+ = right)
+        public final double y; // inches beyond target (+ = farther forward)
 
-    private void printNearbyBalls(List<LLResultTypes.DetectorResult> detections,
-                                  LLResultTypes.DetectorResult target) {
+        public NearbyBall(String type, double x, double y) {
+            this.type = type;
+            this.x = x;
+            this.y = y;
+        }
+    }
+
+    private List<NearbyBall> printNearbyBalls(List<LLResultTypes.DetectorResult> detections,
+                                              LLResultTypes.DetectorResult target) {
+        List<NearbyBall> nearbyBalls = new java.util.ArrayList<>();
+
         double[] targetReading = getTyDist(target);
         if (targetReading == null) {
             System.out.println("Target " + className(target.getClassId())
                     + ": no distance (ty >= 0)");
-            return;
+            return nearbyBalls; // empty list
         }
 
-        // Convert {distance, bearing} to x/y relative to the robot
         double targetFwd = targetReading[0] * Math.cos(targetReading[1]);
         double targetRight = targetReading[0] * Math.sin(targetReading[1]);
 
         StringBuilder nearby = new StringBuilder();
-        int count = 0;
         int noDistance = 0;
 
         for (LLResultTypes.DetectorResult ball : detections) {
@@ -122,21 +123,25 @@ public class FindPathWithLimelight extends LinearOpMode {
                 continue;
             }
 
-            double dFwd = reading[0] * Math.cos(reading[1]) - targetFwd;
-            double dRight = reading[0] * Math.sin(reading[1]) - targetRight;
-            double gap = Math.hypot(dFwd, dRight);
+            double x = reading[0] * Math.sin(reading[1]) - targetRight;
+            double y = reading[0] * Math.cos(reading[1]) - targetFwd;
+            double gap = Math.hypot(x, y);
             if (gap > NEARBY_RADIUS_IN) continue;
 
-            count++;
+            String type = className(ball.getClassId());
+            nearbyBalls.add(new NearbyBall(type, x, y));
+
             nearby.append(String.format(
-                    "%n  #%d %s: %.1f in from target (fwd %+.1f, right %+.1f), %.1f in from robot",
-                    count, className(ball.getClassId()), gap, dFwd, dRight, reading[0]));
+                    "%n  #%d %s: %.1f in from target (x %+.1f, y %+.1f), %.1f in from robot",
+                    nearbyBalls.size(), type, gap, x, y, reading[0]));
         }
 
         System.out.println(String.format(
                 "Target N: %s, %.1f in from robot | %d ball(s) within %.1f in | %d without distance",
                 className(target.getClassId()), targetReading[0],
-                count, NEARBY_RADIUS_IN, noDistance) + nearby);
+                nearbyBalls.size(), NEARBY_RADIUS_IN, noDistance) + nearby);
+
+        return nearbyBalls;
     }
     private LLResultTypes.DetectorResult findTarget() {
         LLResult result = limelight.getLatestResult();
@@ -184,7 +189,11 @@ public class FindPathWithLimelight extends LinearOpMode {
         lockTy = chosen.getTargetYDegrees();
         lockAge.reset();
 
-        printNearbyBalls(detections, chosen);
+        List<NearbyBall> nearbyBalls = printNearbyBalls(detections, chosen);
+        for(NearbyBall ball : nearbyBalls) {
+            System.out.println(ball.type);
+            if(ball.type.equals("red") || ball.type.equals("blue")) return null;
+        }
         return chosen;
     }
 
