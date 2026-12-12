@@ -36,7 +36,7 @@ public class FindPathWithLimelight extends LinearOpMode {
     private static final int CLASS_BLUE = 2;
 
     private Set<Integer> allowedClasses =
-            new HashSet<>(Arrays.asList(CLASS_RED, CLASS_BLUE, CLASS_YELLOW));
+            new HashSet<>(Arrays.asList(CLASS_YELLOW));
 
     public static double MIN_CONF = 0.30;
     private static final long MAX_STALENESS_MS = 500; // Changed from microseconds because us was the incorrect unit & tuned value
