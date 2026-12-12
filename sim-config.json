@@ -15,6 +15,7 @@
     "list": [
       {"type": "pollen", "x":  -48, "y": 24},
       {"type": "nectarRed", "x":  -53, "y": 0},
+      {"type": "pollen", "x":  -48, "y": -24},
       {"type": "pollen", "x":  -48, "y": -24}
     ],
     "random": { "seed": 27, "pollen": 10, "nectarRed": 5, "nectarBlue": 5,

@@ -100,45 +100,59 @@ public class FindPathWithLimelight extends LinearOpMode {
             this.y = y;
         }
     }
-    private boolean pathHitsInvalid(Path path, Pose current,
-                                    List<LLResultTypes.DetectorResult> detections,
-                                    LLResultTypes.DetectorResult target) {
-        for (LLResultTypes.DetectorResult other : detections) {
-            if (other == target) continue;
-            if (allowedClasses.contains(other.getClassId())) continue;
-            if (other.getConfidence() < MIN_CONF) continue;
+    public static double SAME_BALL_IN = 4.0;  // sightings this close are one ball
+    public static long MEMORY_MS = 30000;     // longer than the 30 s auto period
 
-            double[] reading = getTyDist(other);
+    private static class SeenBall {
+        double x, y, radius;
+        String type;
+        long seenAt;
+    }
+    private final List<SeenBall> invalidMemory = new java.util.ArrayList<>();
+
+    // call only while the robot is stopped, so the pose matches the frame
+    private void rememberInvalid(Pose current, List<LLResultTypes.DetectorResult> detections) {
+        long now = System.currentTimeMillis();
+        invalidMemory.removeIf(b -> now - b.seenAt > MEMORY_MS);
+
+        for (LLResultTypes.DetectorResult d : detections) {
+            if (allowedClasses.contains(d.getClassId())) continue;
+            if (d.getConfidence() < MIN_CONF) continue;
+
+            double[] reading = getTyDist(d);
             if (reading == null) continue;
 
-            // yellow = pollen, red/blue (and anything unknown) = nectar
-            double radius = other.getClassId() == CLASS_YELLOW
-                    ? POLLEN_RADIUS_IN
-                    : NECTAR_RADIUS_IN;
-
-            double halfWidth = ROBOT_WIDTH / 2 + radius;
-            double front = ROBOT_LENGTH / 2 + INTAKE_REACH + radius;
-            double back = ROBOT_LENGTH / 2 + radius;
-
-            // ball position on the field
+            SeenBall seen = new SeenBall();
             double angle = current.heading() - reading[1];
-            double ballX = current.x() + reading[0] * Math.cos(angle);
-            double ballY = current.y() + reading[0] * Math.sin(angle);
+            seen.x = current.x() + reading[0] * Math.cos(angle);
+            seen.y = current.y() + reading[0] * Math.sin(angle);
+            seen.radius = d.getClassId() == CLASS_YELLOW ? POLLEN_RADIUS_IN : NECTAR_RADIUS_IN;
+            seen.type = className(d.getClassId());
+            seen.seenAt = now;
+
+            // replace the older sighting of this ball
+            invalidMemory.removeIf(b -> b.type.equals(seen.type)
+                    && Math.hypot(b.x - seen.x, b.y - seen.y) < SAME_BALL_IN);
+            invalidMemory.add(seen);
+        }
+    }
+
+    private boolean pathHitsInvalid(Path path) {
+        for (SeenBall ball : invalidMemory) {
+            double halfWidth = ROBOT_WIDTH / 2 + ball.radius;
+            double front = ROBOT_LENGTH / 2 + INTAKE_REACH + ball.radius;
+            double back = ROBOT_LENGTH / 2 + ball.radius;
 
             // check the robot's footprint along the path, including the end
             for (int i = 0; i <= 20; i++) {
                 Pose p = path.get(i / 20.0);
-                double dx = ballX - p.x();
-                double dy = ballY - p.y();
+                double dx = ball.x - p.x();
+                double dy = ball.y - p.y();
                 double ahead = dx * Math.cos(p.heading()) + dy * Math.sin(p.heading());
                 double side = -dx * Math.sin(p.heading()) + dy * Math.cos(p.heading());
-                if (i == 20) {
-                    System.out.printf("END (%.1f, %.1f) hdg %.0f | ball ahead %.1f (limit %.1f), side %.1f (limit %.1f)%n",
-                            p.x(), p.y(), Math.toDegrees(p.heading()), ahead, front, side, halfWidth);
-                }
+
                 if (Math.abs(side) <= halfWidth && ahead <= front && ahead >= -back) {
-                    System.out.println("Blocked by " + className(other.getClassId())
-                            + " at t=" + (i / 20.0));
+                    System.out.printf("Blocked by %s at (%.0f, %.0f)%n", ball.type, ball.x, ball.y);
                     return true;
                 }
             }
@@ -250,7 +264,7 @@ public class FindPathWithLimelight extends LinearOpMode {
         List<LLResultTypes.DetectorResult> balls =
                 new java.util.ArrayList<>(result.getDetectorResults());
         balls.sort((a, b) -> Double.compare(b.getTargetArea(), a.getTargetArea()));
-
+        rememberInvalid(current, balls);
         for (LLResultTypes.DetectorResult ball : balls) {
             if (!allowedClasses.contains(ball.getClassId())) continue;
             if (ball.getConfidence() < MIN_CONF) continue;
@@ -280,7 +294,7 @@ public class FindPathWithLimelight extends LinearOpMode {
                 double side = -dx * Math.sin(last.heading()) + dy * Math.cos(last.heading());
                 if (ahead < 0 || Math.abs(side) > ROBOT_WIDTH / 2 - 2) continue;
 
-                if (pathHitsInvalid(path, current, balls, ball)) continue;
+                if (pathHitsInvalid(path)) continue;
                 System.out.println("ACCEPTED " + end.x() + ", " + end.y());
                 return end;
             } catch (NoSuchElementException e) {
