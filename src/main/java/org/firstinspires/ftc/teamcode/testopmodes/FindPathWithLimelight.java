@@ -77,7 +77,6 @@ public class FindPathWithLimelight extends LinearOpMode {
     public static double CAPTURE_OFFSET_IN = ROBOT_LENGTH / 2;
     // public static double NEARBY_RADIUS_IN = Math.sqrt(Math.pow(ROBOT_WIDTH, 2) + Math.pow(ROBOT_LENGTH + INTAKE_REACH, 2)) / 2;
     public static double NEARBY_RADIUS_IN = 12.0;
-    public static double BALL_RADIUS_IN = 1.5;    // placeholder: measure your ball
     public static final double POLLEN_RADIUS_IN = 1.4;
     public static final double NECTAR_RADIUS_IN = 1.8;
 
@@ -401,7 +400,7 @@ public class FindPathWithLimelight extends LinearOpMode {
                 System.out.println("CHASE: stopping to look");
                 lookPose = currentPose;
             } else {
-                follower.hold(new Pose(currentPose.x(), currentPose.y(), currentPose.heading() + 0.05));
+                follower.hold(new Pose(currentPose.x(), currentPose.y(), currentPose.heading() + 0.15));
             }
         }
     }
