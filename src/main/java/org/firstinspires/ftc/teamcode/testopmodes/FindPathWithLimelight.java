@@ -74,7 +74,11 @@ public class FindPathWithLimelight extends LinearOpMode {
     private static final double INTAKE_REACH = 4.25; // if these 3 vars are changed in testing, also change it in the sim config
     private static final double ROBOT_WIDTH = 14.5;
     private static final double ROBOT_LENGTH = 14.5;
-    public static double NEARBY_RADIUS_IN = Math.sqrt(Math.pow(ROBOT_WIDTH, 2) + Math.pow(ROBOT_LENGTH + INTAKE_REACH, 2)) / 2;
+    // public static double NEARBY_RADIUS_IN = Math.sqrt(Math.pow(ROBOT_WIDTH, 2) + Math.pow(ROBOT_LENGTH + INTAKE_REACH, 2)) / 2;
+    public static double NEARBY_RADIUS_IN = 12.0;
+    public static double BALL_RADIUS_IN = 1.5;    // placeholder: measure your ball
+    public static final double POLLEN_RADIUS_IN = 1.4;
+    public static final double NECTAR_RADIUS_IN = 1.8;
 
     private static String className(int classId) {
         return switch (classId) {
@@ -95,7 +99,48 @@ public class FindPathWithLimelight extends LinearOpMode {
             this.y = y;
         }
     }
+    private boolean pathHitsInvalid(Path path, Pose current,
+                                    List<LLResultTypes.DetectorResult> detections,
+                                    LLResultTypes.DetectorResult target) {
+        for (LLResultTypes.DetectorResult other : detections) {
+            if (other == target) continue;
+            if (allowedClasses.contains(other.getClassId())) continue;
+            if (other.getConfidence() < MIN_CONF) continue;
 
+            double[] reading = getTyDist(other);
+            if (reading == null) continue;
+
+            // yellow = pollen, red/blue (and anything unknown) = nectar
+            double radius = other.getClassId() == CLASS_YELLOW
+                    ? POLLEN_RADIUS_IN
+                    : NECTAR_RADIUS_IN;
+
+            double halfWidth = ROBOT_WIDTH / 2 + radius;
+            double front = ROBOT_LENGTH / 2 + INTAKE_REACH + radius;
+            double back = ROBOT_LENGTH / 2 + radius;
+
+            // ball position on the field
+            double angle = current.heading() - reading[1];
+            double ballX = current.x() + reading[0] * Math.cos(angle);
+            double ballY = current.y() + reading[0] * Math.sin(angle);
+
+            // check the robot's footprint along the path, including the end
+            for (int i = 0; i <= 20; i++) {
+                Pose p = path.get(i / 20.0);
+                double dx = ballX - p.x();
+                double dy = ballY - p.y();
+                double ahead = dx * Math.cos(p.heading()) + dy * Math.sin(p.heading());
+                double side = -dx * Math.sin(p.heading()) + dy * Math.cos(p.heading());
+
+                if (Math.abs(side) <= halfWidth && ahead <= front && ahead >= -back) {
+                    System.out.println("Blocked by " + className(other.getClassId())
+                            + " at t=" + (i / 20.0));
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
     private List<NearbyBall> printNearbyBalls(List<LLResultTypes.DetectorResult> detections,
                                               LLResultTypes.DetectorResult target) {
         List<NearbyBall> nearbyBalls = new java.util.ArrayList<>();
@@ -217,7 +262,8 @@ public class FindPathWithLimelight extends LinearOpMode {
             Pose target = new Pose(current.x() + dist * Math.cos(angle),
                     current.y() + dist * Math.sin(angle), 0);
             try {
-                findValidPath(current, target);
+                Path path = findValidPath(current, target);
+                if (pathHitsInvalid(path, current, balls, ball)) continue;
                 return target;
             } catch (NoSuchElementException e) {
                 // unreachable, try the next ball
