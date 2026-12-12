@@ -84,6 +84,60 @@ public class FindPathWithLimelight extends LinearOpMode {
             clearLock();
         }
     }
+    public static double NEARBY_RADIUS_IN = 8.0;
+
+    private static String className(int classId) {
+        return switch (classId) {
+            case CLASS_YELLOW -> "yellow";
+            case CLASS_RED -> "red";
+            case CLASS_BLUE -> "blue";
+            default -> "class " + classId;
+        };
+    }
+
+    private void printNearbyBalls(List<LLResultTypes.DetectorResult> detections,
+                                  LLResultTypes.DetectorResult target) {
+        double[] targetReading = getTyDist(target);
+        if (targetReading == null) {
+            System.out.println("Target " + className(target.getClassId())
+                    + ": no distance (ty >= 0)");
+            return;
+        }
+
+        // Convert {distance, bearing} to x/y relative to the robot
+        double targetFwd = targetReading[0] * Math.cos(targetReading[1]);
+        double targetRight = targetReading[0] * Math.sin(targetReading[1]);
+
+        StringBuilder nearby = new StringBuilder();
+        int count = 0;
+        int noDistance = 0;
+
+        for (LLResultTypes.DetectorResult ball : detections) {
+            if (ball == target) continue;
+            if (ball.getConfidence() < MIN_CONF) continue;
+
+            double[] reading = getTyDist(ball);
+            if (reading == null) {
+                noDistance++;
+                continue;
+            }
+
+            double dFwd = reading[0] * Math.cos(reading[1]) - targetFwd;
+            double dRight = reading[0] * Math.sin(reading[1]) - targetRight;
+            double gap = Math.hypot(dFwd, dRight);
+            if (gap > NEARBY_RADIUS_IN) continue;
+
+            count++;
+            nearby.append(String.format(
+                    "%n  #%d %s: %.1f in from target (fwd %+.1f, right %+.1f), %.1f in from robot",
+                    count, className(ball.getClassId()), gap, dFwd, dRight, reading[0]));
+        }
+
+        System.out.println(String.format(
+                "Target N: %s, %.1f in from robot | %d ball(s) within %.1f in | %d without distance",
+                className(target.getClassId()), targetReading[0],
+                count, NEARBY_RADIUS_IN, noDistance) + nearby);
+    }
     private LLResultTypes.DetectorResult findTarget() {
         LLResult result = limelight.getLatestResult();
 
@@ -130,6 +184,7 @@ public class FindPathWithLimelight extends LinearOpMode {
         lockTy = chosen.getTargetYDegrees();
         lockAge.reset();
 
+        printNearbyBalls(detections, chosen);
         return chosen;
     }
 
@@ -231,24 +286,6 @@ public class FindPathWithLimelight extends LinearOpMode {
         }
         return movingPath;
     }
-    /*public double getTyDist(LLResultTypes.DetectorResult target) {
-        double ty = target.getTargetYDegrees();
-        if (ty >= 0) return Double.MAX_VALUE;
-        double txRad = Math.toRadians(target.getTargetXDegrees());
-
-        if (ty >= CLOSE_TY) {
-            double depth = 12.6 / Math.tan(Math.toRadians(-ty));
-            return Math.hypot(depth + CAM_FORWARD, depth * Math.tan(txRad));
-        }
-
-        for (int i = 1; i < CLOSE.length; i++) {
-            if (ty >= CLOSE[i][0]) {
-                double[] a = CLOSE[i - 1], b = CLOSE[i];
-                return a[1] + (ty - a[0]) / (b[0] - a[0]) * (b[1] - a[1]);
-            }
-        }
-        return CLOSE[CLOSE.length - 1][1];
-    }*/
     public void chase(Follower follower, Pose currentPose) {
         if (lastPose == null) lastPose = currentPose;
         double turned = Math.IEEEremainder(currentPose.heading() - lastPose.heading(), 2 * Math.PI);

@@ -23,19 +23,13 @@ public class FindPathBallCount extends LinearOpMode {
     private Limelight3A limelight;
     public static final String LIMELIGHT_NAME = "limelight";
     public static int PIPELINE_INDEX = 0;
-    private static final int CLASS_YELLOW = 0;
-    private static final int CLASS_RED = 1;
-    private static final int CLASS_BLUE = 2;
 
-    private Set<Integer> allowedClasses =
-            new HashSet<>(Arrays.asList(CLASS_RED, CLASS_BLUE, CLASS_YELLOW));
     @Override
     public void runOpMode() {
         limelight = hardwareMap.get(Limelight3A.class, LIMELIGHT_NAME);
         limelight.pipelineSwitch(PIPELINE_INDEX);
         limelight.setPollRateHz(100);
         limelight.start();
-        allowedClasses = setOf(CLASS_YELLOW, CLASS_RED, CLASS_BLUE);
         Follower follower = Constants.create(hardwareMap);
         Pose preStart = new Pose(72, 24, Math.PI / 2);
         Pose start = new Pose(24, 12, Math.PI / 2);
@@ -49,14 +43,9 @@ public class FindPathBallCount extends LinearOpMode {
         waitForStart();
         follower.follow(path);
         int coolCounter = 0;
-        Path movingPath = Paths.curve(start, c1, c2, end).tangent();
-        Path badPath1 = Paths.curve(start, new Pose(50, 100, 0), end).tangent();
-        Path badPath2 = Paths.curve(start, new Pose(100, 50, 0), end).tangent();
-        // Path movingPath = Paths.line(trueStart, end2).tangent();
-        Path initial = Paths.line(start, end).tangent();
+        Path movingPath;
         Pose launchPose = new Pose(60, 24);
         movingPath = new FindPathWithLimelight().findValidPath(start, end);
-        Path searchPath = Paths.curve(start, new Pose(0, 141.5, 0), new Pose(48, 141.5, 0), start).tangent();
         BallCounter counter = hardwareMap.get(BallCounter.class, "ballCounter");
         int count;
         enum State {
@@ -83,7 +72,6 @@ public class FindPathBallCount extends LinearOpMode {
                 p.y = movingPath.get(pos).y();
                 if (status == State.IDLE) {
                     if (count < 4) {
-                        //follower.follow(searchPath);
                         status = State.BALLCHASE;
                     } else {
                         double dist = Math.hypot(currentPose.x() - launchPose.x(), currentPose.y() - launchPose.y());
