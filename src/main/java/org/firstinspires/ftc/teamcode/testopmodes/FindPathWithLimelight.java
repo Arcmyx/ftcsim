@@ -74,7 +74,7 @@ public class FindPathWithLimelight extends LinearOpMode {
     private static final double INTAKE_REACH = 4.25; // if these 3 vars are changed in testing, also change it in the sim config
     private static final double ROBOT_WIDTH = 14.5;
     private static final double ROBOT_LENGTH = 14.5;
-    public static double CAPTURE_OFFSET_IN = ROBOT_LENGTH / 2 + INTAKE_REACH / 2; // 9.375
+    public static double CAPTURE_OFFSET_IN = ROBOT_LENGTH / 2;
     // public static double NEARBY_RADIUS_IN = Math.sqrt(Math.pow(ROBOT_WIDTH, 2) + Math.pow(ROBOT_LENGTH + INTAKE_REACH, 2)) / 2;
     public static double NEARBY_RADIUS_IN = 12.0;
     public static double BALL_RADIUS_IN = 1.5;    // placeholder: measure your ball
@@ -101,7 +101,7 @@ public class FindPathWithLimelight extends LinearOpMode {
         }
     }
     public static double SAME_BALL_IN = 4.0;  // sightings this close are one ball
-    public static long MEMORY_MS = 30000;     // longer than the 30 s auto period
+    public static long MEMORY_MS = 30000;
 
     private static class SeenBall {
         double x, y, radius;
@@ -305,74 +305,76 @@ public class FindPathWithLimelight extends LinearOpMode {
         return null;
     }
     public Path findValidPath(Pose start, Pose end) {
-        Path movingPath = null;
+        // INITIAL PATH
         Path initial = Paths.line(start, end).tangent();
         if (CheckPathValidity.isPathValid(initial)) {
             System.out.println("trying linear");
-            movingPath = initial;
-        } else {
-            Tile botTile = Tile.getTile(start.x(), start.y());
-            Tile targetTile = Tile.getTile(end.x(), end.y());
-            System.out.println((targetTile.tileX - botTile.tileX) + ", " + (targetTile.tileY - botTile.tileY));
-            // try x-y
-            System.out.println("linear failed, trying x-y");
-            System.out.println((targetTile.tileX * 24 + 12));
-            System.out.println((botTile.tileY * 24 + 12));
-            Pose inter = new Pose((targetTile.tileX * 24 + 12), (botTile.tileY * 24 + 12), 0);
-            Path xy = Paths.curve(start, inter, inter, inter, inter, end).tangent();
-            if (CheckPathValidity.isPathValid(xy)) {
-                movingPath = xy;
-            } else {
-                // try y-x
-                System.out.println("x-y failed, trying y-x");
-                Pose inter2 = new Pose((botTile.tileX * 24 + 12), (targetTile.tileY * 24 + 12), 0);
-                Path yx = Paths.curve(start, inter2, inter2, inter2, inter2, end).tangent();
-                if (CheckPathValidity.isPathValid(yx)) {
-                    System.out.println("y-x from " + start + " to " + end.x() + ", " + end.y()
-                            + " heading at middle " + yx.get(0.5).heading());
-                    movingPath = yx;
-                } else {
-                    System.out.println("y-x failed, trying y drop");
-                    // movingPath = Paths.line(start, preStart).constant(Math.PI/2);
-                    Pose inter3 = new Pose((botTile.tileX * 24 + 12), (botTile.tileY - 1) * 24 + 12, 0);
-                    Pose inter4 = new Pose((targetTile.tileX * 24 + 12), (botTile.tileY - 1) * 24 + 12, 0);
-                    Path below = Paths.curve(start, inter3, inter3, inter3, inter3, inter4, inter4, inter4, inter4, end).tangent();
-                    if (CheckPathValidity.isPathValid(below)) {
-                        movingPath = below;
-                    } else {
-                        System.out.println("y drop failed, trying y raise");
-                        Pose inter5 = new Pose((botTile.tileX * 24 + 12), (botTile.tileY + 1) * 24 + 12, 0);
-                        Pose inter6 = new Pose((targetTile.tileX * 24 + 12), (botTile.tileY + 1) * 24 + 12, 0);
-                        Path above = Paths.curve(start, inter5, inter5, inter5, inter5, inter6, inter6, inter6, inter6, end).tangent();
-                        if (CheckPathValidity.isPathValid(above)) {
-                            movingPath = above;
-                        } else {
-                            // do nothing, how did it fail :(
-                            System.out.println("y raise failed, trying x left"); // only if both ball and bot are aligned with the hive
-                            Pose inter7 = new Pose((botTile.tileX - 1) * 24 + 12, (botTile.tileY) * 24 + 12, 0);
-                            Pose inter8 = new Pose((botTile.tileX - 1) * 24 + 12, (targetTile.tileY) * 24 + 12, 0);
-                            Path left = Paths.curve(start, inter7, inter7, inter7, inter7, inter8, inter8, inter8, inter8, end).tangent();
-                            if (CheckPathValidity.isPathValid(left)) {
-                                movingPath = left;
-                            } else {
-                                System.out.println("x left failed, trying x right");
-                                Pose inter9 = new Pose((botTile.tileX + 1) * 24 + 12, (botTile.tileY) * 24 + 12, 0);
-                                Pose inter10 = new Pose((botTile.tileX + 1) * 24 + 12, (targetTile.tileY) * 24 + 12, 0);
-                                Path right = Paths.curve(start, inter9, inter9, inter9, inter9, inter10, inter10, inter10, inter10, end).tangent();
-                                if (CheckPathValidity.isPathValid(right)) {
-                                    movingPath = right;
-                                } else {
-                                    System.out.println("x right failed, no path found");
-                                    throw new NoSuchElementException("path not found");
-                                }
-                            }
-
-                        }
-                    }
-                }
-            }
+            return initial;
         }
-        return movingPath;
+        // calculate tile positions
+        Tile botTile = Tile.getTile(start.x(), start.y());
+        Tile targetTile = Tile.getTile(end.x(), end.y());
+        System.out.println((targetTile.tileX - botTile.tileX) + ", " + (targetTile.tileY - botTile.tileY));
+
+        // RUN-RISE
+        System.out.println("linear failed, trying x-y");
+        System.out.println((targetTile.tileX * 24 + 12));
+        System.out.println((botTile.tileY * 24 + 12));
+        Pose inter = new Pose((targetTile.tileX * 24 + 12), (botTile.tileY * 24 + 12), 0);
+        Path xy = Paths.curve(start, inter, inter, inter, inter, end).tangent();
+        if (CheckPathValidity.isPathValid(xy)) {
+            return xy;
+        }
+
+        // RISE-RUN
+        System.out.println("x-y failed, trying y-x");
+        Pose inter2 = new Pose((botTile.tileX * 24 + 12), (targetTile.tileY * 24 + 12), 0);
+        Path yx = Paths.curve(start, inter2, inter2, inter2, inter2, end).tangent();
+        if (CheckPathValidity.isPathValid(yx)) {
+            System.out.println("y-x from " + start + " to " + end.x() + ", " + end.y()
+                    + " heading at middle " + yx.get(0.5).heading());
+            return yx;
+        }
+
+        // Y DROP 1 TILE
+        System.out.println("y-x failed, trying y drop");
+        Pose inter3 = new Pose((botTile.tileX * 24 + 12), (botTile.tileY - 1) * 24 + 12, 0);
+        Pose inter4 = new Pose((targetTile.tileX * 24 + 12), (botTile.tileY - 1) * 24 + 12, 0);
+        Path below = Paths.curve(start, inter3, inter3, inter3, inter3, inter4, inter4, inter4, inter4, end).tangent();
+        if (CheckPathValidity.isPathValid(below)) {
+            return below;
+        }
+
+        // Y RISE 1 TILE
+        System.out.println("y drop failed, trying y raise");
+        Pose inter5 = new Pose((botTile.tileX * 24 + 12), (botTile.tileY + 1) * 24 + 12, 0);
+        Pose inter6 = new Pose((targetTile.tileX * 24 + 12), (botTile.tileY + 1) * 24 + 12, 0);
+        Path above = Paths.curve(start, inter5, inter5, inter5, inter5, inter6, inter6, inter6, inter6, end).tangent();
+        if (CheckPathValidity.isPathValid(above)) {
+            return above;
+        }
+
+        // X LEFT 1 TILE
+        System.out.println("y raise failed, trying x left"); // only if both ball and bot are aligned with the hive
+        Pose inter7 = new Pose((botTile.tileX - 1) * 24 + 12, (botTile.tileY) * 24 + 12, 0);
+        Pose inter8 = new Pose((botTile.tileX - 1) * 24 + 12, (targetTile.tileY) * 24 + 12, 0);
+        Path left = Paths.curve(start, inter7, inter7, inter7, inter7, inter8, inter8, inter8, inter8, end).tangent();
+        if (CheckPathValidity.isPathValid(left)) {
+            return left;
+        }
+
+        // X RIGHT 1 TILE
+        System.out.println("x left failed, trying x right");
+        Pose inter9 = new Pose((botTile.tileX + 1) * 24 + 12, (botTile.tileY) * 24 + 12, 0);
+        Pose inter10 = new Pose((botTile.tileX + 1) * 24 + 12, (targetTile.tileY) * 24 + 12, 0);
+        Path right = Paths.curve(start, inter9, inter9, inter9, inter9, inter10, inter10, inter10, inter10, end).tangent();
+        if (CheckPathValidity.isPathValid(right)) {
+            return right;
+        }
+
+        // FAILED
+        System.out.println("x right failed, no path found");
+        throw new NoSuchElementException("path not found");
     }
     public void chase(Follower follower, Pose currentPose) {
         if (lastPose == null) lastPose = currentPose;
@@ -417,13 +419,6 @@ public class FindPathWithLimelight extends LinearOpMode {
 
         return new double[]{Math.hypot(forward, right), Math.atan2(right, forward)};
     }
-    private static final double CLOSE_TY = -17.83;
-
-    // {ty, distance from robot center}, TY descending
-    private static final double[][] CLOSE = {
-            {-17.83, 30.60}, {-18.27, 29.10}, {-18.76, 27.66}, {-19.33, 26.17},
-            {-19.97, 24.72}, {-20.73, 23.25}
-    };
     @Override
     public void runOpMode() {
         limelight = hardwareMap.get(Limelight3A.class, LIMELIGHT_NAME);
@@ -431,55 +426,21 @@ public class FindPathWithLimelight extends LinearOpMode {
         limelight.setPollRateHz(100);
         limelight.start();
         allowedClasses = setOf(CLASS_YELLOW, CLASS_RED, CLASS_BLUE);
-
         Follower follower = Constants.create(hardwareMap);
         Pose preStart = new Pose(72, 24, Math.PI / 2);
         Pose start = new Pose(0, 0, Math.PI / 6);
-        Pose end = new Pose(24, 61, 0);
-        Pose c1 = new Pose(132, 12, 0);
-        Pose c2 = new Pose(12, 132, 0);
         follower.setPose(preStart);
         Path path = Paths.line(preStart, start).constant(start);
-
         telemetry.addData("Status", "ready");
         telemetry.update();
         waitForStart();
         follower.follow(path);
         int coolCounter = 0;
-        Pose lookPose = null;
-        boolean looking = false;
         while (opModeIsActive()) {
             follower.update();
             Pose currentPose = follower.pose();
-            double pos = (double) (Math.min(coolCounter, 1000) - 400) / 600;
             Point p = new Point(0,0);
             if(coolCounter > 400) {
-                /*Pose lastPose = follower.pose();
-                double turned = Math.IEEEremainder(currentPose.heading() - lastPose.heading(), 2 * Math.PI);
-                double moved = Math.hypot(currentPose.x() - lastPose.x(), currentPose.y() - lastPose.y());
-                if (follower.isBusy() || Math.abs(turned) > 0.005 || moved > 0.1) still.reset();
-                lastPose = currentPose;
-                telemetry.addData("ignorems", ignore.milliseconds());
-                if (!follower.isBusy()) {
-                    if (looking) {
-                        follower.hold(lookPose);                 // stopped, waiting for a fresh frame
-                        if (still.milliseconds() > 500) {
-                            Pose found = findResult(currentPose);
-                            if (found != null) {
-                                Path movingPath = findValidPath(currentPose, found);
-                                follower.follow(movingPath);
-                            } else {
-                                ignore.reset();                  // nothing legal, keep turning past it
-                            }
-                            looking = false;
-                        }
-                    } else if (ignore.milliseconds() > 1500 && findTarget() != null) {
-                        looking = true;                          // saw something, stop here
-                        lookPose = currentPose;
-                    } else {
-                        follower.hold(new Pose(currentPose.x(), currentPose.y(), currentPose.heading() + 0.05));
-                    }
-                }*/
                 chase(follower, currentPose);
                 p.x = follower.pose().x();
                 p.y = follower.pose().y();
