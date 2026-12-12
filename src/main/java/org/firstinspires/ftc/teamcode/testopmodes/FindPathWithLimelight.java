@@ -74,6 +74,7 @@ public class FindPathWithLimelight extends LinearOpMode {
     private static final double INTAKE_REACH = 4.25; // if these 3 vars are changed in testing, also change it in the sim config
     private static final double ROBOT_WIDTH = 14.5;
     private static final double ROBOT_LENGTH = 14.5;
+    public static double CAPTURE_OFFSET_IN = ROBOT_LENGTH / 2 + INTAKE_REACH / 2; // 9.375
     // public static double NEARBY_RADIUS_IN = Math.sqrt(Math.pow(ROBOT_WIDTH, 2) + Math.pow(ROBOT_LENGTH + INTAKE_REACH, 2)) / 2;
     public static double NEARBY_RADIUS_IN = 12.0;
     public static double BALL_RADIUS_IN = 1.5;    // placeholder: measure your ball
@@ -131,7 +132,10 @@ public class FindPathWithLimelight extends LinearOpMode {
                 double dy = ballY - p.y();
                 double ahead = dx * Math.cos(p.heading()) + dy * Math.sin(p.heading());
                 double side = -dx * Math.sin(p.heading()) + dy * Math.cos(p.heading());
-
+                if (i == 20) {
+                    System.out.printf("END (%.1f, %.1f) hdg %.0f | ball ahead %.1f (limit %.1f), side %.1f (limit %.1f)%n",
+                            p.x(), p.y(), Math.toDegrees(p.heading()), ahead, front, side, halfWidth);
+                }
                 if (Math.abs(side) <= halfWidth && ahead <= front && ahead >= -back) {
                     System.out.println("Blocked by " + className(other.getClassId())
                             + " at t=" + (i / 20.0));
@@ -234,15 +238,12 @@ public class FindPathWithLimelight extends LinearOpMode {
         lockTy = chosen.getTargetYDegrees();
         lockAge.reset();
 
-        List<NearbyBall> nearbyBalls = printNearbyBalls(detections, chosen);
-        for(NearbyBall ball : nearbyBalls) {
-            System.out.println(ball.type);
-            if(ball.type.equals("red") || ball.type.equals("blue")) return null;
-        }
+        printNearbyBalls(detections, chosen);
         return chosen;
     }
 
     public Pose findResult(Pose current) {
+        System.out.println("findResult called");
         LLResult result = limelight.getLatestResult();
         if (result == null || result.getStaleness() > MAX_STALENESS_MS) return null;
 
@@ -262,13 +263,31 @@ public class FindPathWithLimelight extends LinearOpMode {
             Pose target = new Pose(current.x() + dist * Math.cos(angle),
                     current.y() + dist * Math.sin(angle), 0);
             try {
-                Path path = findValidPath(current, target);
+                // first path: only used to find the arrival direction
+                double heading = findValidPath(current, target).get(1.0).heading();
+
+                Pose end = new Pose(target.x() - CAPTURE_OFFSET_IN * Math.cos(heading),
+                        target.y() - CAPTURE_OFFSET_IN * Math.sin(heading), 0);
+
+                // the path that will actually be driven
+                Path path = findValidPath(current, end);
+
+                // make sure the ball still ends up in the intake
+                Pose last = path.get(1.0);
+                double dx = target.x() - last.x();
+                double dy = target.y() - last.y();
+                double ahead = dx * Math.cos(last.heading()) + dy * Math.sin(last.heading());
+                double side = -dx * Math.sin(last.heading()) + dy * Math.cos(last.heading());
+                if (ahead < 0 || Math.abs(side) > ROBOT_WIDTH / 2 - 2) continue;
+
                 if (pathHitsInvalid(path, current, balls, ball)) continue;
-                return target;
+                System.out.println("ACCEPTED " + end.x() + ", " + end.y());
+                return end;
             } catch (NoSuchElementException e) {
                 // unreachable, try the next ball
             }
         }
+        System.out.println("findResult: no usable target");
         return null;
     }
     public Path findValidPath(Pose start, Pose end) {
@@ -351,6 +370,7 @@ public class FindPathWithLimelight extends LinearOpMode {
             if (looking) {
                 follower.hold(lookPose);                 // stopped, waiting for a fresh frame
                 if (still.milliseconds() > 500) {
+                    System.out.println("CHASE: settled, calling findResult");
                     Pose found = findResult(currentPose);
                     if (found != null) {
                         Path movingPath = findValidPath(currentPose, found);
@@ -362,6 +382,7 @@ public class FindPathWithLimelight extends LinearOpMode {
                 }
             } else if (ignore.milliseconds() > 1500 && findTarget() != null) {
                 looking = true;                          // saw something, stop here
+                System.out.println("CHASE: stopping to look");
                 lookPose = currentPose;
             } else {
                 follower.hold(new Pose(currentPose.x(), currentPose.y(), currentPose.heading() + 0.05));
