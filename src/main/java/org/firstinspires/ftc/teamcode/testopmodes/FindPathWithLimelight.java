@@ -108,6 +108,9 @@ public class FindPathWithLimelight extends LinearOpMode {
         long seenAt;
     }
     private final List<SeenBall> invalidMemory = new java.util.ArrayList<>();
+    public boolean isLooking() {
+        return looking;
+    }
 
     // call only while the robot is stopped, so the pose matches the frame
     private void rememberInvalid(Pose current, List<LLResultTypes.DetectorResult> detections) {

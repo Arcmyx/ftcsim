@@ -56,12 +56,20 @@ public class FindPathBallCount extends LinearOpMode {
         }
         State status = State.IDLE;
         FindPathWithLimelight finder = new FindPathWithLimelight(limelight, telemetry);
+        double searchTurned = 0;
+        double lastHeading = follower.pose().heading();
         while (opModeIsActive()) {
             follower.update();
             Pose currentPose = follower.pose();
             if (status == State.SHOOTPATH && !follower.isBusy()) {
                 status = State.IDLE;
             }
+
+            double turnStep = Math.IEEEremainder(currentPose.heading() - lastHeading, 2 * Math.PI);
+            lastHeading = currentPose.heading();
+            if (status != State.BALLCHASE || follower.isBusy()) searchTurned = 0;
+            else searchTurned += turnStep;
+
             int shootStart = 0;
             double pos = (double) (Math.min(coolCounter, 1000) - 400) / 600;
             Point p = new Point(0,0);
@@ -90,6 +98,11 @@ public class FindPathBallCount extends LinearOpMode {
                         status = State.IDLE;
                     } else {
                         Path chasePath = finder.chase(follower, currentPose);
+                        if (chasePath == null && count > 0 && !finder.isLooking()
+                                && Math.abs(searchTurned) >= 2 * Math.PI) {
+                            System.out.println("Full turn, nothing to chase: going to shoot");
+                            status = State.IDLE;
+                        }
                         if(chasePath != null)  {
                             System.out.println("Chase path length: " + chasePath.curve.length());
                             Path possibleShootingPath = finder.findValidPath(currentPose, launchPose).constant(Math.PI / 2);
