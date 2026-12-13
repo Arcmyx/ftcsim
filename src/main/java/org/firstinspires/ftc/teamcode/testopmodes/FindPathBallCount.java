@@ -7,6 +7,7 @@ import com.pedropathing.paths.Path;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.teamcode.autonomous.tuning.Constants;
 import org.ftcsim.hardware.BallCounter;
@@ -53,12 +54,17 @@ public class FindPathBallCount extends LinearOpMode {
             IDLE,
             BALLCHASE,
             SHOOTPATH,
-            SHOOTING
+            SHOOTING,
+            PARKPATH
         }
         State status = State.IDLE;
         FindPathWithLimelight finder = new FindPathWithLimelight(limelight, telemetry);
         double searchTurned = 0;
         double lastHeading = follower.pose().heading();
+        ElapsedTime runtime = new ElapsedTime();
+        runtime.reset();
+        boolean endgame = false;
+        int shootStart = 0;
         while (opModeIsActive()) {
             follower.update();
             Pose currentPose = follower.pose();
@@ -71,14 +77,22 @@ public class FindPathBallCount extends LinearOpMode {
             if (status != State.BALLCHASE || follower.isBusy()) searchTurned = 0;
             else searchTurned += turnStep;
 
-            int shootStart = 0;
+
             double pos = (double) (Math.min(coolCounter, 1000) - 400) / 600;
             Point p = new Point(0,0);
             count = counter.getBallCount();
-
+            Pose parkPose = new Pose(0, 0, 0);
             if (coolCounter > 400) {
                 p.x = movingPath.get(pos).x();
                 p.y = movingPath.get(pos).y();
+                if (!endgame && runtime.seconds() >= 25) {
+                    endgame = true;
+                    if (status != State.SHOOTING) status = State.IDLE;
+                }
+                if (endgame && count == 0 && status != State.PARKPATH) {
+                    status = State.PARKPATH;
+                    follower.follow(finder.findValidPath(currentPose, parkPose).constant(parkPose));
+                }
                 if (status == State.IDLE) {
                     if (count == 0) {
                         status = State.BALLCHASE;
@@ -99,10 +113,11 @@ public class FindPathBallCount extends LinearOpMode {
                         status = State.IDLE;
                     } else {
                         Path chasePath = finder.chase(follower, currentPose);
-                        if (chasePath == null && count > 0 && !finder.isLooking()
+                        if (chasePath == null && !finder.isLooking()
                                 && Math.abs(searchTurned) >= 2 * Math.PI) {
-                            System.out.println("Full turn, nothing to chase: going to shoot");
+                            System.out.println("Full turn, nothing to chase: finishing up");
                             status = State.IDLE;
+                            endgame = true;
                         }
                         if(chasePath != null)  {
                             System.out.println("Chase path length: " + chasePath.curve.length());
