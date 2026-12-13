@@ -23,7 +23,7 @@ public class FindPathBallCount extends LinearOpMode {
     private Limelight3A limelight;
     public static final String LIMELIGHT_NAME = "limelight";
     public static int PIPELINE_INDEX = 0;
-
+    public static double[] SHOOT_WEIGHT = {0.0, 0.5, 1.0, 2.0};
     @Override
     public void runOpMode() {
         limelight = hardwareMap.get(Limelight3A.class, LIMELIGHT_NAME);
@@ -47,6 +47,7 @@ public class FindPathBallCount extends LinearOpMode {
         Pose launchPose = new Pose(60, 24);
         movingPath = new FindPathWithLimelight().findValidPath(start, end);
         BallCounter counter = hardwareMap.get(BallCounter.class, "ballCounter");
+
         int count;
         enum State {
             IDLE,
@@ -79,7 +80,7 @@ public class FindPathBallCount extends LinearOpMode {
                 p.x = movingPath.get(pos).x();
                 p.y = movingPath.get(pos).y();
                 if (status == State.IDLE) {
-                    if (count < 1) {
+                    if (count == 0) {
                         status = State.BALLCHASE;
                     } else {
                         double dist = Math.hypot(currentPose.x() - launchPose.x(), currentPose.y() - launchPose.y());
@@ -108,8 +109,8 @@ public class FindPathBallCount extends LinearOpMode {
                             Path possibleShootingPath = finder.findValidPath(currentPose, launchPose).constant(Math.PI / 2);
                             if(possibleShootingPath != null) {
                                 System.out.println("Shoot path length: " + possibleShootingPath.curve.length()); // chasePath should be defined so it only runs when we have to make a decision
-                                if(possibleShootingPath.curve.length() < chasePath.curve.length() && count > 0) {
-                                    System.out.println("Was going to chase, but found closer path to shoot");
+                                if (possibleShootingPath.curve.length() < chasePath.curve.length() * SHOOT_WEIGHT[count]) {
+                                    System.out.println("Shooting instead of chasing, holding " + count);
                                     status = State.SHOOTPATH;
                                     follower.follow(possibleShootingPath);
                                 }
