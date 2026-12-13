@@ -4,7 +4,6 @@ import com.pedropathing.api.Paths;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;
 import com.pedropathing.paths.Path;
-import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.LLResultTypes;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
@@ -24,9 +23,6 @@ class Tile {
     public Tile(int tileX, int tileY) {
         this.tileX = tileX;
         this.tileY = tileY;
-    }
-    public int getTileIndex() {
-        return tileX + tileY * 6;
     }
     public static Tile getTile(double ptX, double ptY) {
         int x = Math.min((int)(ptX / 24), 5);
@@ -89,7 +85,6 @@ public class FindPathWithLimelight extends LinearOpMode {
     private static final double ROBOT_WIDTH = 14.5;
     private static final double ROBOT_LENGTH = 14.5;
     public static double CAPTURE_OFFSET_IN = ROBOT_LENGTH / 2;
-    // public static double NEARBY_RADIUS_IN = Math.sqrt(Math.pow(ROBOT_WIDTH, 2) + Math.pow(ROBOT_LENGTH + INTAKE_REACH, 2)) / 2;
     public static double NEARBY_RADIUS_IN = 12.0;
     public static final double POLLEN_RADIUS_IN = 1.4;
     public static final double NECTAR_RADIUS_IN = 1.8;
@@ -175,15 +170,15 @@ public class FindPathWithLimelight extends LinearOpMode {
         }
         return false;
     }
-    private List<NearbyBall> printNearbyBalls(List<LLResultTypes.DetectorResult> detections,
-                                              LLResultTypes.DetectorResult target) {
+    private void printNearbyBalls(List<LLResultTypes.DetectorResult> detections,
+                                  LLResultTypes.DetectorResult target) {
         List<NearbyBall> nearbyBalls = new java.util.ArrayList<>();
 
         double[] targetReading = getTyDist(target);
         if (targetReading == null) {
             System.out.println("Target " + className(target.getClassId())
                     + ": no distance (ty >= 0)");
-            return nearbyBalls; // empty list
+            return; // empty list
         }
 
         double targetFwd = targetReading[0] * Math.cos(targetReading[1]);
@@ -220,7 +215,6 @@ public class FindPathWithLimelight extends LinearOpMode {
                 className(target.getClassId()), targetReading[0],
                 nearbyBalls.size(), NEARBY_RADIUS_IN, noDistance) + nearby);
 
-        return nearbyBalls;
     }
     private LLResultTypes.DetectorResult findTarget() {
         LLResult result = limelight.getLatestResult();
