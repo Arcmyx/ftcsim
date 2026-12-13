@@ -12,31 +12,20 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 import org.firstinspires.ftc.teamcode.autonomous.tuning.Constants;
 import org.ftcsim.hardware.BallCounter;
 
-import java.util.Arrays;
-import java.util.HashSet;
-import java.util.Set;
-
 @Autonomous(name = "FindPathBallCount")
 public class FindPathBallCount extends LinearOpMode {
-    private static Set<Integer> setOf(Integer... ids) {
-        return new HashSet<>(Arrays.asList(ids));
-    }
-    private Limelight3A limelight;
     public static final String LIMELIGHT_NAME = "limelight";
     public static int PIPELINE_INDEX = 0;
     public static double[] SHOOT_WEIGHT = {0.0, 0.5, 1.0, 2.0};
     @Override
     public void runOpMode() {
-        limelight = hardwareMap.get(Limelight3A.class, LIMELIGHT_NAME);
+        Limelight3A limelight = hardwareMap.get(Limelight3A.class, LIMELIGHT_NAME);
         limelight.pipelineSwitch(PIPELINE_INDEX);
         limelight.setPollRateHz(100);
         limelight.start();
         Follower follower = Constants.create(hardwareMap);
         Pose preStart = new Pose(72, 24, Math.PI / 2);
         Pose start = new Pose(24, 12, Math.PI / 2);
-        Pose end = new Pose(48, 120, Math.PI / 2);
-        Pose c1 = new Pose(132, 12, 0);
-        Pose c2 = new Pose(12, 132, 0);
         follower.setPose(preStart);
         Path path = Paths.line(preStart, start).constant(start);
         telemetry.addData("Status", "ready");
@@ -44,9 +33,7 @@ public class FindPathBallCount extends LinearOpMode {
         waitForStart();
         follower.follow(path);
         int coolCounter = 0;
-        Path movingPath;
         Pose launchPose = new Pose(60, 24);
-        movingPath = new FindPathWithLimelight().findValidPath(start, end);
         BallCounter counter = hardwareMap.get(BallCounter.class, "ballCounter");
 
         int count;
@@ -76,22 +63,17 @@ public class FindPathBallCount extends LinearOpMode {
             lastHeading = currentPose.heading();
             if (status != State.BALLCHASE || follower.isBusy()) searchTurned = 0;
             else searchTurned += turnStep;
-
-
-            double pos = (double) (Math.min(coolCounter, 1000) - 400) / 600;
-            Point p = new Point(0,0);
             count = counter.getBallCount();
             Pose parkPose = new Pose(0, 0, 0);
             if (coolCounter > 400) {
-                p.x = movingPath.get(pos).x();
-                p.y = movingPath.get(pos).y();
                 if (!endgame && runtime.seconds() >= 25) {
                     endgame = true;
                     if (status != State.SHOOTING) status = State.IDLE;
                 }
                 if (endgame && count == 0 && status != State.PARKPATH) {
                     status = State.PARKPATH;
-                    follower.follow(finder.findValidPath(currentPose, parkPose).constant(parkPose));
+                    Path parkPath = finder.findValidPath(currentPose, parkPose);
+                    if(parkPath != null) follower.follow(parkPath.constant(parkPose));
                 }
                 if (status == State.IDLE) {
                     if (count == 0) {
@@ -102,9 +84,12 @@ public class FindPathBallCount extends LinearOpMode {
                             status = State.SHOOTING;
                             shootStart = coolCounter;
                         } else {
-                            Path shootingPath = finder.findValidPath(currentPose, launchPose).constant(Math.PI / 2);
-                            follower.follow(shootingPath);
-                            status = State.SHOOTPATH;
+                            Path shootingPath = finder.findValidPath(currentPose, launchPose);
+                            if(shootingPath != null) {
+                                shootingPath = shootingPath.constant(Math.PI / 2);
+                                follower.follow(shootingPath);
+                                status = State.SHOOTPATH;
+                            }
                         }
                     }
                 }
@@ -121,8 +106,9 @@ public class FindPathBallCount extends LinearOpMode {
                         }
                         if(chasePath != null)  {
                             System.out.println("Chase path length: " + chasePath.curve.length());
-                            Path possibleShootingPath = finder.findValidPath(currentPose, launchPose).constant(Math.PI / 2);
+                            Path possibleShootingPath = finder.findValidPath(currentPose, launchPose);
                             if(possibleShootingPath != null) {
+                                possibleShootingPath = possibleShootingPath.constant(Math.PI / 2);
                                 System.out.println("Shoot path length: " + possibleShootingPath.curve.length()); // chasePath should be defined so it only runs when we have to make a decision
                                 if (possibleShootingPath.curve.length() < chasePath.curve.length() * SHOOT_WEIGHT[count]) {
                                     System.out.println("Shooting instead of chasing, holding " + count);
@@ -143,10 +129,6 @@ public class FindPathBallCount extends LinearOpMode {
                 }
             }
             coolCounter++;
-
-
-            telemetry.addData("x: ", p.x);
-            telemetry.addData("y: ", p.y);
             telemetry.addData("balls: ", count);
             telemetry.addData("State: ", status.toString());
             telemetry.addData("cool: ", coolCounter);

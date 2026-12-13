@@ -17,9 +17,23 @@ import org.firstinspires.ftc.teamcode.autonomous.tuning.Constants;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
-import java.util.NoSuchElementException;
 import java.util.Set;
-
+class Tile {
+    public int tileX;
+    public int tileY;
+    public Tile(int tileX, int tileY) {
+        this.tileX = tileX;
+        this.tileY = tileY;
+    }
+    public int getTileIndex() {
+        return tileX + tileY * 6;
+    }
+    public static Tile getTile(double ptX, double ptY) {
+        int x = Math.min((int)(ptX / 24), 5);
+        int y = Math.min((int)(ptY / 24), 5);
+        return new Tile(x, y);
+    }
+}
 @Autonomous(name = "FindPathNew")
 public class FindPathWithLimelight extends LinearOpMode {
 
@@ -278,30 +292,27 @@ public class FindPathWithLimelight extends LinearOpMode {
             double angle = current.heading() - reading[1];
             Pose target = new Pose(current.x() + dist * Math.cos(angle),
                     current.y() + dist * Math.sin(angle), 0);
-            try {
-                // first path: only used to find the arrival direction
-                double heading = findValidPath(current, target).get(1.0).heading();
+            // first path: only used to find the arrival direction
+            Path first = findValidPath(current, target);
+            if (first == null) continue;
+            double heading = first.get(1.0).heading();
+            Pose end = new Pose(target.x() - CAPTURE_OFFSET_IN * Math.cos(heading),
+                    target.y() - CAPTURE_OFFSET_IN * Math.sin(heading), 0);
 
-                Pose end = new Pose(target.x() - CAPTURE_OFFSET_IN * Math.cos(heading),
-                        target.y() - CAPTURE_OFFSET_IN * Math.sin(heading), 0);
+            // the path that will actually be driven
+            Path path = findValidPath(current, end);
+            if(path == null) continue;
+            // make sure the ball still ends up in the intake
+            Pose last = path.get(1.0);
+            double dx = target.x() - last.x();
+            double dy = target.y() - last.y();
+            double ahead = dx * Math.cos(last.heading()) + dy * Math.sin(last.heading());
+            double side = -dx * Math.sin(last.heading()) + dy * Math.cos(last.heading());
+            if (ahead < 0 || Math.abs(side) > ROBOT_WIDTH / 2 - 2) continue;
 
-                // the path that will actually be driven
-                Path path = findValidPath(current, end);
-
-                // make sure the ball still ends up in the intake
-                Pose last = path.get(1.0);
-                double dx = target.x() - last.x();
-                double dy = target.y() - last.y();
-                double ahead = dx * Math.cos(last.heading()) + dy * Math.sin(last.heading());
-                double side = -dx * Math.sin(last.heading()) + dy * Math.cos(last.heading());
-                if (ahead < 0 || Math.abs(side) > ROBOT_WIDTH / 2 - 2) continue;
-
-                if (pathHitsInvalid(path)) continue;
-                System.out.println("ACCEPTED " + end.x() + ", " + end.y());
-                return end;
-            } catch (NoSuchElementException e) {
-                // unreachable, try the next ball
-            }
+            if (pathHitsInvalid(path)) continue;
+            System.out.println("ACCEPTED " + end.x() + ", " + end.y());
+            return end;
         }
         System.out.println("findResult: no usable target");
         return null;
@@ -376,7 +387,7 @@ public class FindPathWithLimelight extends LinearOpMode {
 
         // FAILED
         System.out.println("x right failed, no path found");
-        throw new NoSuchElementException("path not found");
+        return null;
     }
     public Path chase(Follower follower, Pose currentPose) {
         if (lastPose == null) lastPose = currentPose;
@@ -393,7 +404,7 @@ public class FindPathWithLimelight extends LinearOpMode {
                     Pose found = findResult(currentPose);
                     if (found != null) {
                         movingPath = findValidPath(currentPose, found);
-                        follower.follow(movingPath);
+                        if(movingPath != null) follower.follow(movingPath);
                     } else {
                         ignore.reset();                  // nothing legal, keep turning past it
                     }
