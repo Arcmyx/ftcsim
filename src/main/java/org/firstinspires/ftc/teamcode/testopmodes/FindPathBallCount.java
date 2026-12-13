@@ -30,6 +30,21 @@ public class FindPathBallCount extends LinearOpMode {
         Path path = Paths.line(preStart, start).constant(start);
         telemetry.addData("Status", "ready");
         telemetry.update();
+        boolean onBlueSide = false;
+        while (opModeInInit()) {
+            if (gamepad1.b) {
+                onBlueSide = true;
+            } else if (gamepad1.x) {
+                onBlueSide = false;
+            } else if (gamepad1.a) {
+                break;
+            }
+            // Display current selections on the Driver Station
+            telemetry.addData("Alliance", onBlueSide ? "RED (Press B)" : "BLUE (Press X)");
+            telemetry.addData("Start Delay", onBlueSide + " sec (D-Pad Up/Down)");
+            telemetry.update();
+        }
+        System.out.println("Press start!");
         waitForStart();
         follower.follow(path);
         int coolCounter = 0;
@@ -52,19 +67,21 @@ public class FindPathBallCount extends LinearOpMode {
         runtime.reset();
         boolean endgame = false;
         int shootStart = 0;
+        Pose parkPose;
+        if(onBlueSide) parkPose = new Pose(7.25, 108, 0); // x = half our bot length
+        else parkPose = new Pose(136.75, 36, 0); // x = 144 - half our bot length
         while (opModeIsActive()) {
             follower.update();
             Pose currentPose = follower.pose();
             if (status == State.SHOOTPATH && !follower.isBusy()) {
                 status = State.IDLE;
             }
-
             double turnStep = Math.IEEEremainder(currentPose.heading() - lastHeading, 2 * Math.PI);
             lastHeading = currentPose.heading();
             if (status != State.BALLCHASE || follower.isBusy()) searchTurned = 0;
             else searchTurned += turnStep;
             count = counter.getBallCount();
-            Pose parkPose = new Pose(0, 0, 0);
+
             if (coolCounter > 400) {
                 if (!endgame && runtime.seconds() >= 25) {
                     endgame = true;
