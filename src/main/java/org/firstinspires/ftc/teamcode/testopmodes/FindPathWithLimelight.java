@@ -375,12 +375,13 @@ public class FindPathWithLimelight extends LinearOpMode {
         System.out.println("x right failed, no path found");
         throw new NoSuchElementException("path not found");
     }
-    public void chase(Follower follower, Pose currentPose) {
+    public Path chase(Follower follower, Pose currentPose) {
         if (lastPose == null) lastPose = currentPose;
         double turned = Math.IEEEremainder(currentPose.heading() - lastPose.heading(), 2 * Math.PI);
         double moved = Math.hypot(currentPose.x() - lastPose.x(), currentPose.y() - lastPose.y());
         if (follower.isBusy() || Math.abs(turned) > 0.005 || moved > 0.1) still.reset();
         lastPose = currentPose;
+        Path movingPath = null;
         if (!follower.isBusy()) {
             if (looking) {
                 follower.hold(lookPose);                 // stopped, waiting for a fresh frame
@@ -388,7 +389,7 @@ public class FindPathWithLimelight extends LinearOpMode {
                     System.out.println("CHASE: settled, calling findResult");
                     Pose found = findResult(currentPose);
                     if (found != null) {
-                        Path movingPath = findValidPath(currentPose, found);
+                        movingPath = findValidPath(currentPose, found);
                         follower.follow(movingPath);
                     } else {
                         ignore.reset();                  // nothing legal, keep turning past it
@@ -403,6 +404,7 @@ public class FindPathWithLimelight extends LinearOpMode {
                 follower.hold(new Pose(currentPose.x(), currentPose.y(), currentPose.heading() + 0.15));
             }
         }
+        return movingPath;
     }
     private static final double CAM_FORWARD = 6.0;   // inches ahead of center
     private static final double CAM_LEFT = 6.0;      // inches left of center

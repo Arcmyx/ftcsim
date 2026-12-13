@@ -71,7 +71,7 @@ public class FindPathBallCount extends LinearOpMode {
                 p.x = movingPath.get(pos).x();
                 p.y = movingPath.get(pos).y();
                 if (status == State.IDLE) {
-                    if (count < 4) {
+                    if (count < 1) {
                         status = State.BALLCHASE;
                     } else {
                         double dist = Math.hypot(currentPose.x() - launchPose.x(), currentPose.y() - launchPose.y());
@@ -79,7 +79,7 @@ public class FindPathBallCount extends LinearOpMode {
                             status = State.SHOOTING;
                             shootStart = coolCounter;
                         } else {
-                            Path shootingPath = new FindPathWithLimelight().findValidPath(currentPose, launchPose).constant(Math.PI / 2);
+                            Path shootingPath = finder.findValidPath(currentPose, launchPose).constant(Math.PI / 2);
                             follower.follow(shootingPath);
                             status = State.SHOOTPATH;
                         }
@@ -89,7 +89,19 @@ public class FindPathBallCount extends LinearOpMode {
                     if (count >= 4) {
                         status = State.IDLE;
                     } else {
-                        finder.chase(follower, currentPose);
+                        Path chasePath = finder.chase(follower, currentPose);
+                        if(chasePath != null)  {
+                            System.out.println("Chase path length: " + chasePath.curve.length());
+                            Path possibleShootingPath = finder.findValidPath(currentPose, launchPose).constant(Math.PI / 2);
+                            if(possibleShootingPath != null) {
+                                System.out.println("Shoot path length: " + possibleShootingPath.curve.length()); // chasePath should be defined so it only runs when we have to make a decision
+                                if(possibleShootingPath.curve.length() < chasePath.curve.length() && count > 0) {
+                                    System.out.println("Was going to chase, but found closer path to shoot");
+                                    status = State.SHOOTPATH;
+                                    follower.follow(possibleShootingPath);
+                                }
+                            }
+                        }
                     }
                 }
                 if (status == State.SHOOTING) {
