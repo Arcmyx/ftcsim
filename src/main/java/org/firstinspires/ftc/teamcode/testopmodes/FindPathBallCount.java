@@ -23,6 +23,7 @@ public class FindPathBallCount extends LinearOpMode {
     }
     public static Alliance ourAlliance = Alliance.RED;
     public boolean isOnTheirSide(Path path) {
+        if(path == null) return true;
         for(int i = 0; i < 50; i++) {
             Pose current = path.get((double) i / 50);
             if(current.x() > 66 && ourAlliance == Alliance.RED || current.x() < 78 && ourAlliance == Alliance.BLUE) return true;
@@ -42,9 +43,7 @@ public class FindPathBallCount extends LinearOpMode {
         Path path = Paths.line(preStart, start).constant(start);
         telemetry.addData("Status", "ready");
         telemetry.update();
-        boolean onBlueSide = false;
 
-        Alliance ourAlliance = Alliance.RED;
         while (opModeInInit()) {
             if (gamepad1.b) {
                 ourAlliance = Alliance.BLUE;
@@ -55,7 +54,6 @@ public class FindPathBallCount extends LinearOpMode {
             }
             // Display current selections on the Driver Station
             telemetry.addData("Alliance", ourAlliance == Alliance.RED ? "RED (Press B to switch)" : "BLUE (Press X to switch)");
-            telemetry.addData("Start Delay", onBlueSide + " sec (D-Pad Up/Down)");
             telemetry.update();
         }
         System.out.println("Press start!");
@@ -130,7 +128,8 @@ public class FindPathBallCount extends LinearOpMode {
                             if(shootingPath != null) {
                                 if(thisSide == TipSide.TOP) shootingPath = shootingPath.constant(-Math.PI / 2);
                                 else shootingPath = shootingPath.constant(Math.PI / 2);
-                                System.out.println(isOnTheirSide(shootingPath) ? "                                                           ILLEGAL SHOOT PATH MAN" : "legal :)");
+                                boolean isInvalidShootingPath = isOnTheirSide(shootingPath);
+                                System.out.println(isInvalidShootingPath ? "                                                           ILLEGAL SHOOT PATH MAN" : "legal :)");
                                 follower.follow(shootingPath);
                                 status = State.SHOOTPATH;
                             }
@@ -151,10 +150,12 @@ public class FindPathBallCount extends LinearOpMode {
                         if(chasePath != null)  {
                             System.out.println("Chase path length: " + chasePath.curve.length());
                             Path possibleShootingPath = finder.findValidPath(currentPose, launchPose);
-                            System.out.println(isOnTheirSide(possibleShootingPath) ? "                                                           ILLEGAL POSSIBLE SHOOT PATH MAN" : "legal :)");
-                            System.out.println(isOnTheirSide(chasePath) ? "                                                           ILLEGAL CHASE PATH MAN" : "legal :)");
+                            boolean isInvalidChasePath = isOnTheirSide(chasePath);
+                            System.out.println(isInvalidChasePath ? "                                                           ILLEGAL CHASE PATH MAN" : "legal :)");
                             if(possibleShootingPath != null) {
                                 possibleShootingPath = possibleShootingPath.constant(Math.PI / 2);
+                                boolean isInvalidShootingPath = isOnTheirSide(possibleShootingPath);
+                                System.out.println(isInvalidShootingPath ? "                                                           ILLEGAL POSSIBLE SHOOT PATH MAN" : "legal :)");
                                 System.out.println("Shoot path length: " + possibleShootingPath.curve.length()); // chasePath should be defined so it only runs when we have to make a decision
                                 if (possibleShootingPath.curve.length() < chasePath.curve.length() * SHOOT_WEIGHT[count]) {
                                     System.out.println("Shooting instead of chasing, holding " + count);
@@ -176,6 +177,7 @@ public class FindPathBallCount extends LinearOpMode {
             }
             coolCounter++;
             telemetry.addData("balls: ", count);
+            telemetry.addData("Auto time: ", ((int)runtime.seconds() / 60) + ":" + String.format("%02d", ((int)runtime.seconds() % 60)) + "." + String.format("%03d", ((int)runtime.milliseconds() % 1000)));
             telemetry.addData("State: ", status.toString());
             telemetry.addData("cool: ", coolCounter);
             telemetry.addData("mode", follower.mode());
