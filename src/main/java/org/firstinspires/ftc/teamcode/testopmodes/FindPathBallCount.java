@@ -87,12 +87,16 @@ public class FindPathBallCount extends LinearOpMode {
         Pose parkPose;
         Pose launchPose;
         if(ourAlliance == Alliance.BLUE) {
-            parkPose = new Pose(136.75, 36, 0); // x = 144 - half our bot length
+            parkPose = new Pose(136.75, 36, Math.PI); // x = 144 - half our bot length
             launchPose = new Pose(84, 126);
         } else {
             parkPose = new Pose(7.25, 108, 0); // x = half our bot length
             launchPose = new Pose(60, 126);
         }
+        boolean forcePark = false;
+        boolean shouldForcePark = false;
+        boolean shouldParkNormal = false;
+        Path cachedParkPath = null;
         while (opModeIsActive()) {
             follower.update();
             Pose currentPose = follower.pose();
@@ -108,14 +112,31 @@ public class FindPathBallCount extends LinearOpMode {
             if (coolCounter > 400) {
                 if (!endgame && runtime.seconds() >= 25) {
                     endgame = true;
-                    if (status != State.SHOOTING) status = State.IDLE;
+                    Path parkCandidate = finder.findValidPath(currentPose, parkPose);
+                    Path shootCandidate = finder.findValidPath(currentPose, launchPose);
+                    if (parkCandidate != null && shootCandidate != null
+                            && parkCandidate.curve.length() < shootCandidate.curve.length()) {
+                        forcePark = true;
+                        cachedParkPath = parkCandidate;
+                    }
+                    if (status != State.SHOOTING && !forcePark) {
+                        status = State.IDLE;
+                    }
                 }
-                if (endgame && count == 0 && status != State.PARKPATH) {
-                    status = State.PARKPATH;
-                    Path parkPath = finder.findValidPath(currentPose, parkPose);
-                    if(parkPath != null) follower.follow(parkPath.constant(parkPose));
+                shouldForcePark = endgame && forcePark;
+                shouldParkNormal = endgame && !forcePark && count == 0;
+                if ((shouldForcePark || shouldParkNormal) && status != State.PARKPATH) {
+
+                    Path pathToPark = (cachedParkPath != null)
+                            ? cachedParkPath
+                            : finder.findValidPath(currentPose, parkPose);
+                    cachedParkPath = null;
+                    if (pathToPark != null) {
+                        status = State.PARKPATH;
+                        follower.follow(pathToPark.constant(parkPose));
+                    }
                 }
-                if (status == State.IDLE) {
+                if (!shouldForcePark && status == State.IDLE) {
                     if (count == 0) {
                         status = State.BALLCHASE;
                     } else {
@@ -136,7 +157,7 @@ public class FindPathBallCount extends LinearOpMode {
                         }
                     }
                 }
-                if (status == State.BALLCHASE) {
+                if (!shouldForcePark && status == State.BALLCHASE) {
                     if (count >= 4) {
                         status = State.IDLE;
                     } else {
@@ -153,7 +174,8 @@ public class FindPathBallCount extends LinearOpMode {
                             boolean isInvalidChasePath = isOnTheirSide(chasePath);
                             System.out.println(isInvalidChasePath ? "                                                           ILLEGAL CHASE PATH MAN" : "legal :)");
                             if(possibleShootingPath != null) {
-                                possibleShootingPath = possibleShootingPath.constant(Math.PI / 2);
+                                if(thisSide == TipSide.TOP) possibleShootingPath = possibleShootingPath.constant(-Math.PI / 2);
+                                else possibleShootingPath = possibleShootingPath.constant(Math.PI / 2);
                                 boolean isInvalidShootingPath = isOnTheirSide(possibleShootingPath);
                                 System.out.println(isInvalidShootingPath ? "                                                           ILLEGAL POSSIBLE SHOOT PATH MAN" : "legal :)");
                                 System.out.println("Shoot path length: " + possibleShootingPath.curve.length()); // chasePath should be defined so it only runs when we have to make a decision
@@ -166,7 +188,7 @@ public class FindPathBallCount extends LinearOpMode {
                         }
                     }
                 }
-                if (status == State.SHOOTING) {
+                if (!shouldForcePark && status == State.SHOOTING) {
                     if (count == 0) {
                         status = State.IDLE;
                     } else if ((coolCounter - shootStart) % 40 == 0) {

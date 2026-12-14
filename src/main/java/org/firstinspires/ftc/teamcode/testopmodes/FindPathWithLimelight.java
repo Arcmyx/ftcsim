@@ -295,16 +295,28 @@ public class FindPathWithLimelight extends LinearOpMode {
 
             // the path that will actually be driven
             Path path = findValidPath(current, end);
-            if(path == null) continue;
+            if(path == null) {
+                System.out.println("findResult: path was null");
+                continue;
+            }
             // make sure the ball still ends up in the intake
             Pose last = path.get(1.0);
             double dx = target.x() - last.x();
             double dy = target.y() - last.y();
             double ahead = dx * Math.cos(last.heading()) + dy * Math.sin(last.heading());
             double side = -dx * Math.sin(last.heading()) + dy * Math.cos(last.heading());
-            if (ahead < 0 || Math.abs(side) > ROBOT_WIDTH / 2 - 2) continue;
+            if (ahead < 0 || Math.abs(side) > ROBOT_WIDTH / 2 - 2) {
+                System.out.println("findResult: intake check failed");
+                continue;
+            }
 
-            if (pathHitsInvalid(path)) continue;
+            for (SeenBall memory : invalidMemory) {
+                System.out.println(memory.type + " at " + memory.x + ", " + memory.y);
+            }
+            if (pathHitsInvalid(path)) {
+                System.out.println("findResult: path hit invalid");
+                continue;
+            }
             System.out.println("ACCEPTED " + end.x() + ", " + end.y());
             return end;
         }
