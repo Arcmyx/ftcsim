@@ -311,10 +311,13 @@ public class FindPathWithLimelight extends LinearOpMode {
         System.out.println("findResult: no usable target");
         return null;
     }
+    private boolean isClear(Path path) {
+        return CheckPathValidity.isPathValid(path) && !pathHitsInvalid(path);
+    }
     public Path findValidPath(Pose start, Pose end) {
         // INITIAL PATH
         Path initial = Paths.line(start, end).tangent();
-        if (CheckPathValidity.isPathValid(initial)) {
+        if (isClear(initial)) {
             System.out.println("trying linear");
             return initial;
         }
@@ -329,7 +332,7 @@ public class FindPathWithLimelight extends LinearOpMode {
         System.out.println((botTile.tileY * 24 + 12));
         Pose inter = new Pose((targetTile.tileX * 24 + 12), (botTile.tileY * 24 + 12), 0);
         Path xy = Paths.curve(start, inter, inter, inter, inter, end).tangent();
-        if (CheckPathValidity.isPathValid(xy)) {
+        if (isClear(xy)) {
             return xy;
         }
 
@@ -337,7 +340,7 @@ public class FindPathWithLimelight extends LinearOpMode {
         System.out.println("x-y failed, trying y-x");
         Pose inter2 = new Pose((botTile.tileX * 24 + 12), (targetTile.tileY * 24 + 12), 0);
         Path yx = Paths.curve(start, inter2, inter2, inter2, inter2, end).tangent();
-        if (CheckPathValidity.isPathValid(yx)) {
+        if (isClear(yx)) {
             System.out.println("y-x from " + start + " to " + end.x() + ", " + end.y()
                     + " heading at middle " + yx.get(0.5).heading());
             return yx;
@@ -348,7 +351,7 @@ public class FindPathWithLimelight extends LinearOpMode {
         Pose inter3 = new Pose((botTile.tileX * 24 + 12), (botTile.tileY - 1) * 24 + 12, 0);
         Pose inter4 = new Pose((targetTile.tileX * 24 + 12), (botTile.tileY - 1) * 24 + 12, 0);
         Path below = Paths.curve(start, inter3, inter3, inter3, inter3, inter4, inter4, inter4, inter4, end).tangent();
-        if (CheckPathValidity.isPathValid(below)) {
+        if (isClear(below)) {
             return below;
         }
 
@@ -357,7 +360,7 @@ public class FindPathWithLimelight extends LinearOpMode {
         Pose inter5 = new Pose((botTile.tileX * 24 + 12), (botTile.tileY + 1) * 24 + 12, 0);
         Pose inter6 = new Pose((targetTile.tileX * 24 + 12), (botTile.tileY + 1) * 24 + 12, 0);
         Path above = Paths.curve(start, inter5, inter5, inter5, inter5, inter6, inter6, inter6, inter6, end).tangent();
-        if (CheckPathValidity.isPathValid(above)) {
+        if (isClear(above)) {
             return above;
         }
 
@@ -366,7 +369,7 @@ public class FindPathWithLimelight extends LinearOpMode {
         Pose inter7 = new Pose((botTile.tileX - 1) * 24 + 12, (botTile.tileY) * 24 + 12, 0);
         Pose inter8 = new Pose((botTile.tileX - 1) * 24 + 12, (targetTile.tileY) * 24 + 12, 0);
         Path left = Paths.curve(start, inter7, inter7, inter7, inter7, inter8, inter8, inter8, inter8, end).tangent();
-        if (CheckPathValidity.isPathValid(left)) {
+        if (isClear(left)) {
             return left;
         }
 
@@ -375,7 +378,7 @@ public class FindPathWithLimelight extends LinearOpMode {
         Pose inter9 = new Pose((botTile.tileX + 1) * 24 + 12, (botTile.tileY) * 24 + 12, 0);
         Pose inter10 = new Pose((botTile.tileX + 1) * 24 + 12, (targetTile.tileY) * 24 + 12, 0);
         Path right = Paths.curve(start, inter9, inter9, inter9, inter9, inter10, inter10, inter10, inter10, end).tangent();
-        if (CheckPathValidity.isPathValid(right)) {
+        if (isClear(right)) {
             return right;
         }
 
