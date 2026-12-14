@@ -62,7 +62,7 @@ public class FindPathBallCount extends LinearOpMode {
         waitForStart();
         follower.follow(path);
         int coolCounter = 0;
-        Pose launchPose = new Pose(60, 24);
+
         BallCounter counter = hardwareMap.get(BallCounter.class, "ballCounter");
 
         int count;
@@ -73,6 +73,11 @@ public class FindPathBallCount extends LinearOpMode {
             SHOOTING,
             PARKPATH
         }
+        enum TipSide {
+            TOP,
+            BOTTOM
+        }
+        TipSide thisSide = TipSide.TOP;
         State status = State.IDLE;
         FindPathWithLimelight finder = new FindPathWithLimelight(limelight, telemetry);
         double searchTurned = 0;
@@ -82,8 +87,14 @@ public class FindPathBallCount extends LinearOpMode {
         boolean endgame = false;
         int shootStart = 0;
         Pose parkPose;
-        if(ourAlliance == Alliance.BLUE) parkPose = new Pose(136.75, 36, 0); // x = 144 - half our bot length
-        else parkPose = new Pose(7.25, 108, 0); // x = half our bot length
+        Pose launchPose;
+        if(ourAlliance == Alliance.BLUE) {
+            parkPose = new Pose(136.75, 36, 0); // x = 144 - half our bot length
+            launchPose = new Pose(84, 126);
+        } else {
+            parkPose = new Pose(7.25, 108, 0); // x = half our bot length
+            launchPose = new Pose(60, 126);
+        }
         while (opModeIsActive()) {
             follower.update();
             Pose currentPose = follower.pose();
@@ -117,7 +128,8 @@ public class FindPathBallCount extends LinearOpMode {
                         } else {
                             Path shootingPath = finder.findValidPath(currentPose, launchPose);
                             if(shootingPath != null) {
-                                shootingPath = shootingPath.constant(Math.PI / 2);
+                                if(thisSide == TipSide.TOP) shootingPath = shootingPath.constant(-Math.PI / 2);
+                                else shootingPath = shootingPath.constant(Math.PI / 2);
                                 System.out.println(isOnTheirSide(shootingPath) ? "                                                           ILLEGAL SHOOT PATH MAN" : "legal :)");
                                 follower.follow(shootingPath);
                                 status = State.SHOOTPATH;
@@ -139,6 +151,8 @@ public class FindPathBallCount extends LinearOpMode {
                         if(chasePath != null)  {
                             System.out.println("Chase path length: " + chasePath.curve.length());
                             Path possibleShootingPath = finder.findValidPath(currentPose, launchPose);
+                            System.out.println(isOnTheirSide(possibleShootingPath) ? "                                                           ILLEGAL POSSIBLE SHOOT PATH MAN" : "legal :)");
+                            System.out.println(isOnTheirSide(chasePath) ? "                                                           ILLEGAL CHASE PATH MAN" : "legal :)");
                             if(possibleShootingPath != null) {
                                 possibleShootingPath = possibleShootingPath.constant(Math.PI / 2);
                                 System.out.println("Shoot path length: " + possibleShootingPath.curve.length()); // chasePath should be defined so it only runs when we have to make a decision
