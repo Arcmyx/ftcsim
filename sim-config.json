@@ -12,8 +12,7 @@
   },
 
   "balls": {
-    "list": [ {"type":"pollen","x":-48,"y":-6}, {"type":"pollen","x":-48,"y":36}, {"type":"pollen","x":60,"y":52}, {"type":"pollen","x":60,"y":0} ],
-    "random": { "seed": 27, "pollen": 10, "nectarRed": 5, "nectarBlue": 5,
+    "random": { "seed": 67, "pollen": 8, "nectarRed": 5, "nectarBlue": 5,
                 "marginIn": 10, "minSeparationIn": 6, "clearRadiusAroundStartIn": 20 }
   },
 

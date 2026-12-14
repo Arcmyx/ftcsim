@@ -168,6 +168,7 @@ public class ViewerApp extends Application {
 
         Box floor = new Box(size, size, 0.6);
         floor.setTranslateZ(-0.3);
+        floor.getTransforms().add(new Rotate(180, Rotate.Z_AXIS));
         PhongMaterial floorMat = new PhongMaterial(Color.WHITE);
         Image fieldImg = loadDefaultFieldTexture();
         if (fieldImg != null) {

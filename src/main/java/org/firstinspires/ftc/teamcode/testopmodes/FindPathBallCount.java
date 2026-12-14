@@ -17,6 +17,18 @@ public class FindPathBallCount extends LinearOpMode {
     public static final String LIMELIGHT_NAME = "limelight";
     public static int PIPELINE_INDEX = 0;
     public static double[] SHOOT_WEIGHT = {0.0, 0.5, 1.0, 2.0};
+    public enum Alliance {
+        BLUE,
+        RED
+    }
+    public static Alliance ourAlliance = Alliance.RED;
+    public boolean isOnTheirSide(Path path) {
+        for(int i = 0; i < 50; i++) {
+            Pose current = path.get((double) i / 50);
+            if(current.x() > 66 && ourAlliance == Alliance.RED || current.x() < 78 && ourAlliance == Alliance.BLUE) return true;
+        }
+        return false;
+    }
     @Override
     public void runOpMode() {
         Limelight3A limelight = hardwareMap.get(Limelight3A.class, LIMELIGHT_NAME);
@@ -31,16 +43,18 @@ public class FindPathBallCount extends LinearOpMode {
         telemetry.addData("Status", "ready");
         telemetry.update();
         boolean onBlueSide = false;
+
+        Alliance ourAlliance = Alliance.RED;
         while (opModeInInit()) {
             if (gamepad1.b) {
-                onBlueSide = true;
+                ourAlliance = Alliance.BLUE;
             } else if (gamepad1.x) {
-                onBlueSide = false;
+                ourAlliance = Alliance.RED;
             } else if (gamepad1.a) {
                 break;
             }
             // Display current selections on the Driver Station
-            telemetry.addData("Alliance", onBlueSide ? "RED (Press B)" : "BLUE (Press X)");
+            telemetry.addData("Alliance", ourAlliance == Alliance.RED ? "RED (Press B to switch)" : "BLUE (Press X to switch)");
             telemetry.addData("Start Delay", onBlueSide + " sec (D-Pad Up/Down)");
             telemetry.update();
         }
@@ -68,8 +82,8 @@ public class FindPathBallCount extends LinearOpMode {
         boolean endgame = false;
         int shootStart = 0;
         Pose parkPose;
-        if(onBlueSide) parkPose = new Pose(7.25, 108, 0); // x = half our bot length
-        else parkPose = new Pose(136.75, 36, 0); // x = 144 - half our bot length
+        if(ourAlliance == Alliance.BLUE) parkPose = new Pose(136.75, 36, 0); // x = 144 - half our bot length
+        else parkPose = new Pose(7.25, 108, 0); // x = half our bot length
         while (opModeIsActive()) {
             follower.update();
             Pose currentPose = follower.pose();
@@ -104,6 +118,7 @@ public class FindPathBallCount extends LinearOpMode {
                             Path shootingPath = finder.findValidPath(currentPose, launchPose);
                             if(shootingPath != null) {
                                 shootingPath = shootingPath.constant(Math.PI / 2);
+                                System.out.println(isOnTheirSide(shootingPath) ? "                                                           ILLEGAL SHOOT PATH MAN" : "legal :)");
                                 follower.follow(shootingPath);
                                 status = State.SHOOTPATH;
                             }
