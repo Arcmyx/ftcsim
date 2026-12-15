@@ -48,7 +48,7 @@ public class FindPathWithLimelight extends LinearOpMode {
     private Set<Integer> allowedClasses =
             new HashSet<>(Arrays.asList(CLASS_YELLOW));
 
-    public static double MIN_CONF = 0.30;
+    public static double MIN_CONF = 0.05;
     private static final long MAX_STALENESS_MS = 500; // Changed from microseconds because us was the incorrect unit & tuned value
 
     public static double LOCK_GATE_DEG = 12.0;
@@ -65,7 +65,7 @@ public class FindPathWithLimelight extends LinearOpMode {
     private boolean looking = false;
     private final ElapsedTime ignore = new ElapsedTime();
     private final ElapsedTime still = new ElapsedTime();
-    public FindPathWithLimelight() {} // For FTC
+    public FindPathWithLimelight() {} // For FTC Java
     public FindPathWithLimelight(Limelight3A limelight, org.firstinspires.ftc.robotcore.external.Telemetry telemetry) { // For me
         this.limelight = limelight;
         this.telemetry = telemetry;
@@ -286,29 +286,34 @@ public class FindPathWithLimelight extends LinearOpMode {
             double angle = current.heading() - reading[1];
             Pose target = new Pose(current.x() + dist * Math.cos(angle),
                     current.y() + dist * Math.sin(angle), 0);
-            // first path: only used to find the arrival direction
-            Path first = findValidPath(current, target);
-            if (first == null) continue;
-            double heading = first.get(1.0).heading();
-            Pose end = new Pose(target.x() - CAPTURE_OFFSET_IN * Math.cos(heading),
-                    target.y() - CAPTURE_OFFSET_IN * Math.sin(heading), 0);
+            // check various ending angles and see which one works
+            double bearing = Math.atan2(target.y() - current.y(), target.x() - current.x());
+            Pose end = null;
+            Path path = null;
+            for (int k = 0; k < 13 && path == null; k++) {
+                int step = (k + 1) / 2;
+                double offset = Math.toRadians(15) * step * (k % 2 == 1 ? 1 : -1);
+                double approach = bearing + offset;
+                Pose candEnd = new Pose(target.x() - CAPTURE_OFFSET_IN * Math.cos(approach),
+                        target.y() - CAPTURE_OFFSET_IN * Math.sin(approach), 0);
+                Path candPath = findValidPath(current, candEnd);
+                if (candPath == null) continue;
 
-            // the path that will actually be driven
-            Path path = findValidPath(current, end);
-            if(path == null) {
-                System.out.println("findResult: path was null");
-                continue;
+                // standard intake check
+                Pose last = candPath.get(1.0);
+                double dx = target.x() - last.x();
+                double dy = target.y() - last.y();
+                double ahead = dx * Math.cos(last.heading()) + dy * Math.sin(last.heading());
+                double side = -dx * Math.sin(last.heading()) + dy * Math.cos(last.heading());
+                if (ahead < 0 || Math.abs(side) > ROBOT_WIDTH / 2 - 2.5) {
+                    System.out.printf("findResult: intake check failed (approach %.0f deg, arrives %.0f deg, ahead %.1f, side %.1f)%n",
+                            Math.toDegrees(approach), Math.toDegrees(last.heading()), ahead, side);
+                    continue;
+                }
+                end = candEnd;
+                path = candPath;
             }
-            // make sure the ball still ends up in the intake
-            Pose last = path.get(1.0);
-            double dx = target.x() - last.x();
-            double dy = target.y() - last.y();
-            double ahead = dx * Math.cos(last.heading()) + dy * Math.sin(last.heading());
-            double side = -dx * Math.sin(last.heading()) + dy * Math.cos(last.heading());
-            if (ahead < 0 || Math.abs(side) > ROBOT_WIDTH / 2 - 2) {
-                System.out.println("findResult: intake check failed");
-                continue;
-            }
+            if (path == null) continue;
 
             for (SeenBall memory : invalidMemory) {
                 System.out.println(memory.type + " at " + memory.x + ", " + memory.y);
