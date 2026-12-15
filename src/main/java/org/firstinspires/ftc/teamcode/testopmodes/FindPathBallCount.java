@@ -176,16 +176,16 @@
                                 status = State.SHOOTING;
                                 shootStart = coolCounter;
                             } else {
-                                Path shootingPath = finder.findValidPath(currentPose, launchPose);
+                                Path shootingPath = finder.findParkPath(currentPose, launchPose);
                                 if (shootingPath != null) {
                                     if (thisSide == TipSide.TOP) shootingPath = shootingPath.constant(-Math.PI / 2);
                                     else shootingPath = shootingPath.constant(Math.PI / 2);
                                     boolean isInvalidShootingPath = isOnTheirSide(shootingPath);
                                     System.out.println(isInvalidShootingPath ? "                                                           ILLEGAL SHOOT PATH MAN" : "legal :)");
-                                    if (!isInvalidShootingPath) {
+                                    //if (!isInvalidShootingPath) {
                                         follower.follow(shootingPath);
                                         status = State.SHOOTPATH;
-                                    }
+                                    //}
                                 } else if (endgame) {
                                     forcePark = true;
                                 }
@@ -241,7 +241,7 @@
                                         ? "                                                           ILLEGAL CHASE PATH MAN"
                                         : "legal chase :)");
 
-                                Path possibleShootingPath = finder.findValidPath(currentPose, launchPose);
+                                Path possibleShootingPath = finder.findParkPath(currentPose, launchPose);
                                 if (possibleShootingPath != null) {
                                     if (thisSide == TipSide.TOP) possibleShootingPath = possibleShootingPath.constant(-Math.PI / 2);
                                     else possibleShootingPath = possibleShootingPath.constant(Math.PI / 2);
