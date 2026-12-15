@@ -420,7 +420,15 @@ public class FindPathWithLimelight extends LinearOpMode {
                     Pose found = findResult(currentPose);
                     if (found != null) {
                         movingPath = cachedFindResultPath;
-                        if(movingPath != null) follower.follow(movingPath);
+                        if (movingPath != null) {
+                            if (FindPathBallCount.isOnTheirSide(movingPath)) {
+                                System.out.println("CHASE: path crosses onto their side, ignoring target");
+                                movingPath = null;
+                                ignore.reset();
+                            } else {
+                                follower.follow(movingPath);
+                            }
+                        }
                     } else {
                         ignore.reset();                  // nothing legal, keep turning past it
                     }

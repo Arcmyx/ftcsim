@@ -22,7 +22,7 @@ public class FindPathBallCount extends LinearOpMode {
         RED
     }
     public static Alliance ourAlliance = Alliance.RED;
-    public boolean isOnTheirSide(Path path) {
+    public static boolean isOnTheirSide(Path path) {
         if(path == null) return true;
         for(int i = 0; i < 50; i++) {
             Pose current = path.get((double) i / 50);
@@ -146,13 +146,16 @@ public class FindPathBallCount extends LinearOpMode {
                             shootStart = coolCounter;
                         } else {
                             Path shootingPath = finder.findValidPath(currentPose, launchPose);
+
                             if(shootingPath != null) {
                                 if(thisSide == TipSide.TOP) shootingPath = shootingPath.constant(-Math.PI / 2);
                                 else shootingPath = shootingPath.constant(Math.PI / 2);
                                 boolean isInvalidShootingPath = isOnTheirSide(shootingPath);
                                 System.out.println(isInvalidShootingPath ? "                                                           ILLEGAL SHOOT PATH MAN" : "legal :)");
-                                follower.follow(shootingPath);
-                                status = State.SHOOTPATH;
+                                if(!isInvalidShootingPath) {
+                                    follower.follow(shootingPath);
+                                    status = State.SHOOTPATH;
+                                }
                             }
                         }
                     }
@@ -168,18 +171,25 @@ public class FindPathBallCount extends LinearOpMode {
                             status = State.IDLE;
                             endgame = true;
                         }
-                        if(chasePath != null)  {
-                            System.out.println("Chase path length: " + chasePath.curve.length());
-                            Path possibleShootingPath = finder.findValidPath(currentPose, launchPose);
+
+                        if (chasePath != null) {
                             boolean isInvalidChasePath = isOnTheirSide(chasePath);
-                            System.out.println(isInvalidChasePath ? "                                                           ILLEGAL CHASE PATH MAN" : "legal :)");
-                            if(possibleShootingPath != null) {
-                                if(thisSide == TipSide.TOP) possibleShootingPath = possibleShootingPath.constant(-Math.PI / 2);
+                            System.out.println(isInvalidChasePath
+                                    ? "                                                           ILLEGAL CHASE PATH MAN"
+                                    : "legal chase :)");
+
+                            Path possibleShootingPath = finder.findValidPath(currentPose, launchPose);
+                            if (possibleShootingPath != null) {
+                                if (thisSide == TipSide.TOP) possibleShootingPath = possibleShootingPath.constant(-Math.PI / 2);
                                 else possibleShootingPath = possibleShootingPath.constant(Math.PI / 2);
+
                                 boolean isInvalidShootingPath = isOnTheirSide(possibleShootingPath);
-                                System.out.println(isInvalidShootingPath ? "                                                           ILLEGAL POSSIBLE SHOOT PATH MAN" : "legal :)");
-                                System.out.println("Shoot path length: " + possibleShootingPath.curve.length()); // chasePath should be defined so it only runs when we have to make a decision
-                                if (possibleShootingPath.curve.length() < chasePath.curve.length() * SHOOT_WEIGHT[count]) {
+                                System.out.println(isInvalidShootingPath
+                                        ? "                                                           ILLEGAL POSSIBLE SHOOT PATH MAN"
+                                        : "legal possible shoot :)");
+
+                                if (!isInvalidShootingPath
+                                        && possibleShootingPath.curve.length() < chasePath.curve.length() * SHOOT_WEIGHT[count]) {
                                     System.out.println("Shooting instead of chasing, holding " + count);
                                     status = State.SHOOTPATH;
                                     follower.follow(possibleShootingPath);
