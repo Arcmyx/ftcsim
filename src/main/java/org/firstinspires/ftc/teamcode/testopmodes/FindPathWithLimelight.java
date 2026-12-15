@@ -64,6 +64,7 @@ public class FindPathWithLimelight extends LinearOpMode {
     private Pose lastPose = null;
     private boolean looking = false;
     private final ElapsedTime ignore = new ElapsedTime();
+    public void resetIgnoreTimer() { ignore.reset(); }
     private final ElapsedTime still = new ElapsedTime();
     private Path cachedFindResultPath = null;
     public FindPathWithLimelight() {} // For FTC Java
@@ -328,6 +329,48 @@ public class FindPathWithLimelight extends LinearOpMode {
             return end;
         }
         System.out.println("findResult: no usable target");
+        return null;
+    }
+    // In FindPathWithLimelight.java
+    private boolean isClearForPark(Path path) {
+        return CheckPathValidity.isPathValid(path);
+    }
+
+    public Path findParkPath(Pose start, Pose end) {
+        Path initial = Paths.line(start, end).tangent();
+        if (isClearForPark(initial)) return initial;
+
+        Tile botTile = Tile.getTile(start.x(), start.y());
+        Tile targetTile = Tile.getTile(end.x(), end.y());
+
+        Pose inter = new Pose((targetTile.tileX * 24 + 12), (botTile.tileY * 24 + 12), 0);
+        Path xy = Paths.curve(start, inter, inter, inter, inter, end).tangent();
+        if (isClearForPark(xy)) return xy;
+
+        Pose inter2 = new Pose((botTile.tileX * 24 + 12), (targetTile.tileY * 24 + 12), 0);
+        Path yx = Paths.curve(start, inter2, inter2, inter2, inter2, end).tangent();
+        if (isClearForPark(yx)) return yx;
+
+        Pose inter3 = new Pose((botTile.tileX * 24 + 12), (botTile.tileY - 1) * 24 + 12, 0);
+        Pose inter4 = new Pose((targetTile.tileX * 24 + 12), (botTile.tileY - 1) * 24 + 12, 0);
+        Path below = Paths.curve(start, inter3, inter3, inter3, inter3, inter4, inter4, inter4, inter4, end).tangent();
+        if (isClearForPark(below)) return below;
+
+        Pose inter5 = new Pose((botTile.tileX * 24 + 12), (botTile.tileY + 1) * 24 + 12, 0);
+        Pose inter6 = new Pose((targetTile.tileX * 24 + 12), (botTile.tileY + 1) * 24 + 12, 0);
+        Path above = Paths.curve(start, inter5, inter5, inter5, inter5, inter6, inter6, inter6, inter6, end).tangent();
+        if (isClearForPark(above)) return above;
+
+        Pose inter7 = new Pose((botTile.tileX - 1) * 24 + 12, (botTile.tileY) * 24 + 12, 0);
+        Pose inter8 = new Pose((botTile.tileX - 1) * 24 + 12, (targetTile.tileY) * 24 + 12, 0);
+        Path left = Paths.curve(start, inter7, inter7, inter7, inter7, inter8, inter8, inter8, inter8, end).tangent();
+        if (isClearForPark(left)) return left;
+
+        Pose inter9 = new Pose((botTile.tileX + 1) * 24 + 12, (botTile.tileY) * 24 + 12, 0);
+        Pose inter10 = new Pose((botTile.tileX + 1) * 24 + 12, (targetTile.tileY) * 24 + 12, 0);
+        Path right = Paths.curve(start, inter9, inter9, inter9, inter9, inter10, inter10, inter10, inter10, end).tangent();
+        if (isClearForPark(right)) return right;
+
         return null;
     }
     private boolean isClear(Path path) {
