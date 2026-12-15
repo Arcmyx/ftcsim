@@ -65,6 +65,7 @@ public class FindPathWithLimelight extends LinearOpMode {
     private boolean looking = false;
     private final ElapsedTime ignore = new ElapsedTime();
     private final ElapsedTime still = new ElapsedTime();
+    private Path cachedFindResultPath = null;
     public FindPathWithLimelight() {} // For FTC Java
     public FindPathWithLimelight(Limelight3A limelight, org.firstinspires.ftc.robotcore.external.Telemetry telemetry) { // For me
         this.limelight = limelight;
@@ -323,6 +324,7 @@ public class FindPathWithLimelight extends LinearOpMode {
                 continue;
             }
             System.out.println("ACCEPTED " + end.x() + ", " + end.y());
+            cachedFindResultPath = path;
             return end;
         }
         System.out.println("findResult: no usable target");
@@ -417,7 +419,7 @@ public class FindPathWithLimelight extends LinearOpMode {
                     System.out.println("CHASE: settled, calling findResult");
                     Pose found = findResult(currentPose);
                     if (found != null) {
-                        movingPath = findValidPath(currentPose, found);
+                        movingPath = cachedFindResultPath;
                         if(movingPath != null) follower.follow(movingPath);
                     } else {
                         ignore.reset();                  // nothing legal, keep turning past it
