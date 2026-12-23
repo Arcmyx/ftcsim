@@ -57,6 +57,12 @@
             }
             return null;
         }
+        private static int collapseCount(BallCounter counter) {
+            int n = counter.getBallCount();
+            if (n <= 0) return 0;
+            if (n >= 4) return 4;
+            return 2;
+        }
         @Override
         public void runOpMode() {
             Limelight3A limelight = hardwareMap.get(Limelight3A.class, LIMELIGHT_NAME);
@@ -138,8 +144,7 @@
                 lastHeading = currentPose.heading();
                 if (status != State.BALLCHASE || follower.isBusy()) searchTurned = 0;
                 else searchTurned += turnStep;
-                count = counter.getBallCount();
-
+                count = collapseCount(counter);
                 if (coolCounter > 400) {
                     if (!endgame && runtime.seconds() >= 25) {
                         endgame = true;
